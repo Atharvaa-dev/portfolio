@@ -1,6 +1,6 @@
 # Atharva Halam’s portfolio
 
-[Open the portfolio](https://portfolio-atharvaa1.vercel.app/) · [Smart Campus on GitHub](https://github.com/Atharvaa-dev/smart-campus-management) · [Smart Campus portal](https://smart-campus-management-rouge.vercel.app/login.html)
+[Open the portfolio](https://portfolio-phi-blue-81.vercel.app/) · [Smart Campus on GitHub](https://github.com/Atharvaa-dev/smart-campus-management) · [Smart Campus portal](https://smart-campus-management-rouge.vercel.app/login.html)
 
 ## Local preview
 
