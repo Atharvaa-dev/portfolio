@@ -16,14 +16,26 @@ export function start() {
           continue;
         }
       }
-      models.get(target)?.(isIntersecting);
+      models.get(target)?.activate(isIntersecting);
     }
   });
   for (const holder of document.querySelectorAll('.model')) observer.observe(holder);
+
+  let scheduled = false;
+  function onScroll() {
+    if (scheduled || motion.matches) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      for (const model of models.values()) model.scroll();
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
   renderer.domElement.addEventListener('webglcontextlost', () => {
     observer.disconnect();
     for (const [holder, update] of models) {
-      update(false);
+      update.activate(false);
       holder.classList.remove('ready');
       holder.querySelector('canvas')?.remove();
     }
@@ -36,7 +48,14 @@ function setup(holder, renderer) {
   const draw = makeModel(renderer, name);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const aspect = interactive ? .8 : 756 / 1320;
+  const rocket = name === 'rocket';
+  const aspect = rocket ? 1 : interactive ? .8 : 756 / 1320;
+  const track = rocket && holder.closest('.flight');
+  const path = rocket && track.querySelector('path');
+  const phases = rocket && document.querySelectorAll('.phases li');
+  const pathLength = rocket && path.getTotalLength();
+  let progress = 0, destination = 0;
+  let stage = -1;
   let visible = false, frame = 0, blink = 0, reset = 0;
   let yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0, face = 0;
   let dragging = null;
@@ -47,9 +66,15 @@ function setup(holder, renderer) {
     const blend = motion.matches ? 1 : .2;
     yaw += (targetYaw - yaw) * blend;
     pitch += (targetPitch - pitch) * blend;
-    const moving = Math.abs(targetYaw - yaw) + Math.abs(targetPitch - pitch) > .001;
-    if (!moving) { yaw = targetYaw; pitch = targetPitch; }
-    draw(ctx, yaw, pitch, face);
+    progress += (destination - progress) * blend;
+    const moving = Math.abs(targetYaw - yaw) + Math.abs(targetPitch - pitch)
+      + Math.abs(destination - progress) > .001;
+    if (!moving) { yaw = targetYaw; pitch = targetPitch; progress = destination; }
+    // Rotate the camera in 3D. Use a separate angle for an explicit drag.
+    const offset = interactive ? -.39 : name === 'editor' ? -.27 : .28;
+    if (rocket) fly(progress);
+    const angle = rocket ? .62 * Math.sin(progress * Math.PI * 2) : yaw + progress * offset;
+    draw(ctx, angle, pitch, face, progress);
     if (moving) requestFrame();
   }
   function requestFrame() {
@@ -66,6 +91,32 @@ function setup(holder, renderer) {
   function turn(horizontal, vertical = 0) {
     targetYaw = horizontal;
     targetPitch = vertical;
+    requestFrame();
+  }
+  function fly(t) {
+    // Follow the SVG curve, with space for the nose and tail at each end.
+    const pathInset = holder.offsetWidth / (2 * track.clientWidth);
+    const point = path.getPointAtLength(pathLength * (pathInset + t * (1 - 2 * pathInset)));
+    const x = point.x / 10;
+    const y = point.y / 115 * 100 - 50;
+    holder.style.transform = 'translate(calc(' + x + 'cqw - 50%), ' + y + '%)';
+    const active = Math.min(2, Math.floor(t * 3));
+    if (active !== stage) {
+      phases.forEach((item, i) => item.classList.toggle('active', i === active));
+      stage = active;
+    }
+  }
+  function scroll() {
+    if (!visible || dragging) return;
+    const rect = (track || holder).getBoundingClientRect();
+    const centre = rect.top + rect.height / 2;
+    let next;
+    if (motion.matches) next = 0;
+    else if (rocket) next = Math.max(0, Math.min(1, (.91 - centre / innerHeight) / .73));
+    else if (interactive) next = Math.min(1, Math.max(0, -rect.top / rect.height));
+    else next = clamp((.50 - centre / innerHeight) * 1.78, 1);
+    if (next === destination) return;
+    destination = next;
     requestFrame();
   }
   function scheduleBlink() {
@@ -91,6 +142,7 @@ function setup(holder, renderer) {
     }
     if (show) {
       resize();
+      scroll();
       requestFrame();
       scheduleBlink();
     }
@@ -99,17 +151,22 @@ function setup(holder, renderer) {
   draw(ctx);
   holder.append(canvas);
   holder.classList.add('ready');
-  new ResizeObserver(resize).observe(holder);
+  new ResizeObserver(() => {
+    if (rocket) fly(progress);
+    if (visible) resize();
+  }).observe(track || holder);
   motion.addEventListener('change', () => activate(visible));
+  const controller = { activate, scroll };
   if (!interactive) {
     canvas.setAttribute('aria-hidden', 'true');
+    if (rocket) return controller;
     holder.addEventListener('pointermove', event => {
       if (motion.matches || event.pointerType === 'touch') return;
       const r = holder.getBoundingClientRect();
       turn(((event.clientX - r.left) / r.width - .5) * .73, ((event.clientY - r.top) / r.height - .5) * .19);
     });
     holder.addEventListener('pointerleave', () => turn(0));
-    return activate;
+    return controller;
   }
 
   canvas.tabIndex = 0;
@@ -175,5 +232,5 @@ function setup(holder, renderer) {
     event.preventDefault();
   });
   canvas.addEventListener('blur', restore);
-  return activate;
+  return controller;
 }

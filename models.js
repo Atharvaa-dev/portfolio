@@ -64,7 +64,7 @@ function batch(scene) {
   const meshes = [];
   scene.updateMatrixWorld();
   scene.traverse(obj => {
-    if (!obj.isMesh || !obj.material.isMeshStandardMaterial) return;
+    if (!obj.isMesh || obj.userData.animated || !obj.material.isMeshStandardMaterial) return;
     const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
     geo.applyMatrix4(obj.matrixWorld);
     const colors = new Float32Array(geo.attributes.position.count * 3);
@@ -262,10 +262,18 @@ function campus(scene) {
   cylinder(scene, roof, .38, 1.23, .647, 0, 3.83, -.12, 4).rotation.y = pi / 4;
   cylinder(scene, ink, .575, .575, .15, 0, 2.692, .92).rotation.x = pi / 2;
   cylinder(scene, 0xffffff, .484, .484, .17, 0, 2.692, .941).rotation.x = pi / 2;
-  box(scene, ink, .061, .38, .07, 0, 2.837, 1.057);
+  const hand = new T.Group();
+  hand.position.set(0, 2.692, 1.057);
+  scene.add(hand);
+  box(hand, ink, .061, .38, .07, 0, .145, 0).userData.animated = true;
   box(scene, ink, .28, .07, .073, .091, 2.638, 1.061).rotation.z = -.53;
   cylinder(scene, ink, .032, .032, .88, 0, 4.495, -.125);
-  box(scene, orange, .732, .383, .09, .387, 4.714, -.125);
+  const flag = box(scene, orange, .732, .383, .09, .387, 4.714, -.125);
+  flag.userData.animated = true;
+  return (_, progress) => {
+    hand.rotation.z = -progress * 2 * pi;
+    flag.rotation.y = Math.sin(progress * 4 * pi) * .35;
+  };
 }
 
 function editor(scene) {
@@ -314,10 +322,81 @@ function editor(scene) {
   const pointer = part(scene, new T.ExtrudeGeometry(cursor, {
     depth: .25, bevelThickness: .069, bevelSize: .07, bevelSegments: 4
   }), 0x9d85ff, 1.655, .297, .893);
-  pointer.rotation.z = .075;
+  pointer.userData.animated = true;
+  return (_, progress) => {
+    pointer.rotation.z = .075 + .22 * Math.sin(progress * pi);
+    pointer.position.x = 1.655 - 1.3 * Math.sin(progress * pi / 2);
+    pointer.position.y = .297 + .82 * Math.sin(progress * pi / 2);
+  };
+}
+
+function dashboard(scene) {
+  shadow(scene, 0, .15, 8.25, 4.9, .34);
+  shadow(scene, 0, 0, 6.47, 2.36, .44);
+  box(scene, 0x37385e, 5.89, .38, 2.2, 0, .29, 0, .18, 4);
+  box(scene, cream, 5.48, 3.94, .52, 0, 2.27, -.54, .24, 5);
+  box(scene, 0x322e58, 5.02, 3.27, .24, 0, 2.34, -.277, .12, 5);
+  for (let i = 0; i < 4; i++) {
+    box(scene, 0x65648c, 4.58, .043, .058, 0, 1.18 + i * .703, -.15, .02);
+  }
+  const bars = [1.03,1.94,1.47,2.62,3.13].map((height, i) => {
+    const color = [0xff8651, 0xad9aff, 0x7ed8c3, 0xffbe47, 0xff6633][i];
+    const bar = box(scene, color, .678, height, .65, (i - 2) * .93, .49 + height / 2, .312, .117, 4);
+    bar.userData.animated = true;
+    return { bar, height };
+  });
+
+  // Raised doughnut chart with independent sectors.
+  const chart = new T.Group();
+  chart.rotation.set(.09, .02, .328);
+  chart.position.set(-2.35, 3.2, .691);
+  scene.add(chart);
+  const sectors = [[0, .46, 0xff6939], [.46, .72, 0x9889f2], [.72, 1, 0x69d3b3]];
+  for (const [start, end, color] of sectors) {
+    const a = start * 2 * pi, b = end * 2 * pi - .12;
+    const arc = new T.Shape();
+    arc.absarc(0, 0, 1.218, a, b, false);
+    arc.absarc(0, 0, .595, b, a, true);
+    arc.closePath();
+    part(chart, new T.ExtrudeGeometry(arc, {
+      depth: .34, bevelThickness: .044, bevelSize: .03, bevelSegments: 4
+    }), color, 0, 0, 0);
+  }
+  return (_, progress) => {
+    bars.forEach(({ bar, height }, i) => {
+      const t = Math.max(0, Math.min(1, 1 + progress * 1.8 - .05 * i));
+      bar.scale.y = .24 + .76 * (1 - (1 - t) ** 3);
+      bar.position.y = .49 + height * bar.scale.y / 2;
+    });
+  };
+}
+
+function rocket(scene) {
+  const ship = new T.Group();
+  ship.rotation.z = -.72;
+  scene.add(ship);
+  oval(ship, cream, 1.08, 1.97, 1.08, 0, .21, 0);
+  cylinder(ship, orange, .79, .97, .44, 0, 1.46, 0);
+  cylinder(ship, orange, .26, .79, .806, 0, 2.083, 0);
+  oval(ship, orange, .263, .334, .263, 0, 2.42, 0);
+  cylinder(ship, 0x34405a, .829, .61, .664, 0, -1.38, 0);
+  cylinder(ship, orange, .65, .77, .303, 0, -1.742, 0);
+  for (const side of [-1,1]) {
+    oval(ship, orange, .5, 1.12, .52, side * .98, -1.025, 0).rotation.z = side * .437;
+  }
+  cylinder(ship, 0x26324c, .666, .666, .26, 0, .229, .974).rotation.x = pi / 2;
+  cylinder(ship, 0x64c6df, .48, .48, .292, 0, .229, 1.004).rotation.x = pi / 2;
+  oval(ship, 0xffffff, .127, .15, .055, -.119, .396, 1.15);
+  const flame = oval(ship, 0xffac27, .419, .815, .39, 0, -2.265, 0);
+  flame.userData.animated = true;
+  return (_, progress) => {
+    flame.scale.y = .815 + .207 * Math.sin(progress * pi * 10);
+  };
 }
 
 const views = {
+  rocket: { make: rocket, height: 6.88, pitch: .21, yaw: .285, target: [0, 0, 0] },
+  dashboard: { make: dashboard, height: 6.32, pitch: .29, yaw: -.38, target: [0, 2.16, 0] },
   campus: { make: campus, height: 6.15, pitch: .324, yaw: .453, target: [0, 2.14, 0] },
   editor: { make: editor, height: 6.15, pitch: .26, yaw: -.41, target: [0, 2.14, 0] },
   computer: { make: computer, height: 6.27, pitch: .345, yaw: .48, target: [0, 1.84, .18] },
@@ -337,7 +416,7 @@ export function makeModel(renderer, name) {
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-4, 4, 3, -3, .1, 60);
   const target = new T.Vector3(...view.target);
-  const expression = view.make(scene);
+  const animate = view.make(scene);
   batch(scene);
   const key = new T.DirectionalLight(0xfff9ed, 2.08);
   key.position.set(-5, 9, 5);
@@ -350,7 +429,7 @@ export function makeModel(renderer, name) {
   rim.position.set(2, 5, -4);
   scene.add(key, rim, new T.HemisphereLight(0xf6f9ff, 0xffdec9, 1.58));
   let first = true;
-  return (ctx, yaw = 0, pitch = 0, face = 0) => {
+  return (ctx, yaw = 0, pitch = 0, face = 0, progress = 0) => {
     const { width, height } = ctx.canvas;
     const angle = yaw + view.yaw;
     const elevation = view.pitch + pitch;
@@ -362,7 +441,7 @@ export function makeModel(renderer, name) {
     camera.right = camera.top * width / height;
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
-    expression?.(face);
+    animate(face, progress);
     if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
       renderer.setSize(width, height, false);
     }
