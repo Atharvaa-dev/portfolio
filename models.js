@@ -330,47 +330,6 @@ function editor(scene) {
   };
 }
 
-function dashboard(scene) {
-  shadow(scene, 0, .15, 8.25, 4.9, .34);
-  shadow(scene, 0, 0, 6.47, 2.36, .44);
-  box(scene, 0x37385e, 5.89, .38, 2.2, 0, .29, 0, .18, 4);
-  box(scene, cream, 5.48, 3.94, .52, 0, 2.27, -.54, .24, 5);
-  box(scene, 0x322e58, 5.02, 3.27, .24, 0, 2.34, -.277, .12, 5);
-  for (let i = 0; i < 4; i++) {
-    box(scene, 0x65648c, 4.58, .043, .058, 0, 1.18 + i * .703, -.15, .02);
-  }
-  const bars = [1.03,1.94,1.47,2.62,3.13].map((height, i) => {
-    const color = [0xff8651, 0xad9aff, 0x7ed8c3, 0xffbe47, 0xff6633][i];
-    const bar = box(scene, color, .678, height, .65, (i - 2) * .93, .49 + height / 2, .312, .117, 4);
-    bar.userData.animated = true;
-    return { bar, height };
-  });
-
-  // Raised doughnut chart with independent sectors.
-  const chart = new T.Group();
-  chart.rotation.set(.09, .02, .328);
-  chart.position.set(-2.35, 3.2, .691);
-  scene.add(chart);
-  const sectors = [[0, .46, 0xff6939], [.46, .72, 0x9889f2], [.72, 1, 0x69d3b3]];
-  for (const [start, end, color] of sectors) {
-    const a = start * 2 * pi, b = end * 2 * pi - .12;
-    const arc = new T.Shape();
-    arc.absarc(0, 0, 1.218, a, b, false);
-    arc.absarc(0, 0, .595, b, a, true);
-    arc.closePath();
-    part(chart, new T.ExtrudeGeometry(arc, {
-      depth: .34, bevelThickness: .044, bevelSize: .03, bevelSegments: 4
-    }), color, 0, 0, 0);
-  }
-  return (_, progress) => {
-    bars.forEach(({ bar, height }, i) => {
-      const t = Math.max(0, Math.min(1, 1 + progress * 1.8 - .05 * i));
-      bar.scale.y = .24 + .76 * (1 - (1 - t) ** 3);
-      bar.position.y = .49 + height * bar.scale.y / 2;
-    });
-  };
-}
-
 function rocket(scene) {
   const ship = new T.Group();
   ship.rotation.z = -.72;
@@ -396,7 +355,6 @@ function rocket(scene) {
 
 const views = {
   rocket: { make: rocket, height: 6.88, pitch: .21, yaw: .285, target: [0, 0, 0] },
-  dashboard: { make: dashboard, height: 6.32, pitch: .29, yaw: -.38, target: [0, 2.16, 0] },
   campus: { make: campus, height: 6.15, pitch: .324, yaw: .453, target: [0, 2.14, 0] },
   editor: { make: editor, height: 6.15, pitch: .26, yaw: -.41, target: [0, 2.14, 0] },
   computer: { make: computer, height: 6.27, pitch: .345, yaw: .48, target: [0, 1.84, .18] },

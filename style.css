@@ -237,7 +237,9 @@ strong { font-weight: 700; color: var(--ink) }
 .section-head { justify-content: space-between; margin-bottom: 2.1rem }
 h2 { display: flex; align-items: center; font-size: clamp(2.25rem, 3.55vw, 3.25rem); letter-spacing: -.041em; gap: .33em }
 h2 svg { width: .79em; height: .79em; color: var(--accent); transition: transform .4s }
-.projects, .phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.1rem, 2vw, 1.85rem) }
+.projects, .phases { display: grid; gap: clamp(1.1rem, 2vw, 1.85rem) }
+.projects { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.phases { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 article { display: flex; flex-direction: column }
 .project { position: relative; container-type: inline-size }
 .project > a:first-child { display: block }
@@ -285,8 +287,6 @@ body:has(dialog[open]) { overflow: hidden }
   overflow: hidden;
   background: var(--campus);
 }
-.project [data-model="dashboard"] { background: #ffe6cf }
-[data-theme="dark"] .project [data-model="dashboard"] { background: #4a352e }
 .project [data-model="editor"] { background: var(--editor) }
 h3 { margin: 1.42rem 0 .8rem; font-size: clamp(1.22rem, 1.72vw, 1.57rem); letter-spacing: -.033em; display: flex; justify-content: space-between; gap: .65rem }
 h3 svg { width: .9em; height: .95em; transition: transform .23s }
@@ -363,7 +363,6 @@ footer .link { color: var(--ink) }
   .actions { gap: .85rem }
   .social { gap: .1rem }
   .projects { gap: 1.35rem }
-  .project h3 { font-size: 6.05cqw }
   .tags li { padding-inline: .46rem }
   article .links { gap: 1.15rem }
 }
@@ -388,8 +387,7 @@ footer .link { color: var(--ink) }
   .block { padding-block: 3.6rem }
   .hint { font-size: 1rem; bottom: -5% }
 }
-@media (min-width: 741px) and (max-width: 1060px) {
-  .projects { grid-template-columns: 1fr; gap: 2.65rem }
+@media (min-width: 741px) and (max-width: 900px) {
   article { display: grid; grid-template-columns: 44% minmax(0,1fr); grid-template-rows: auto auto 1fr auto; column-gap: 1.7rem }
   .project { grid-row: 1 / 5 }
   .project h3 { font-size: 6.08cqw }
