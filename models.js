@@ -148,9 +148,13 @@ function editor(scene) {
   };
 }
 
-function rocket(scene) {
+export function rocket(scene, riding = false) {
   const ship = new T.Group();
-  ship.rotation.z = -.72;
+  if (riding) {
+    ship.rotation.set(1.42, pi/2, 0);
+    ship.position.set(0, .738, .106);
+    ship.scale.set(.796, 1.198, .796);
+  } else ship.rotation.z = -.72;
   scene.add(ship);
   oval(ship, cream, 1.08, 1.97, 1.08, 0, .21, 0);
   cylinder(ship, orange, .79, .97, .44, 0, 1.46, 0);
@@ -188,7 +192,7 @@ export function createRenderer() {
 }
 
 export function makeModel(renderer, name) {
-  const view = views[name];
+  const view = typeof name === 'string' ? views[name] : name;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-4, 4, 3, -3, .1, 60);
   const target = new T.Vector3(...view.target);
@@ -207,7 +211,7 @@ export function makeModel(renderer, name) {
   scene.add(key, rim, sky);
   const daylight = key.color.clone();
   const moonlight = new T.Color(0x9796ff);
-  if (name === 'developer') {
+  if (name === 'developer' || view.rider) {
     key.position.set(-3, 7, 8);
     const fill = new T.DirectionalLight(0xfff0ec, 1.03);
     fill.position.set(5, 3, 3);

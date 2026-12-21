@@ -12,7 +12,8 @@ Run `python -m http.server 8000 --bind 127.0.0.1` from the repository root and o
 - `style.css` contains the responsive layout, themes and motion preferences.
 - `app.js` handles navigation, theme storage and contact actions. The form opens a draft in the visitor’s email client.
 - `developer.js` builds the character and moves its eyes, head, arm and fingers. `models.js` sets up the Three.js cameras, lights, campus, editor and roadmap rocket. `parts.js` contains the shared shapes and mesh batching.
-- `interaction.js` handles scrolling, drag, touch and keyboard controls. Visible models share one renderer and idle scenes keep their last frame.
+- `interaction.js` handles drag, touch and keyboard controls. Visible models share one renderer. On phones, WebGL drawing pauses during swipes and resumes once scrolling settles.
+- `flight.js` moves the developer between the section headings, cards and learning path. `rider.js` combines the original Three.js character and rocket to generate the 12 poses in `assets/rider.webp`. The browser moves one image with CSS transforms while scrolling.
 - `assets/` includes WebP renders for browsers without WebGL, locally hosted fonts and a tree-shaken Three.js r180 module. Font and library licenses sit alongside the files.
 
 ## Interaction checks
@@ -23,4 +24,19 @@ Use **Night view** to light the campus windows. Choose **Run sketch** to spin th
 
 Each project title links to the project repository. **Live Demo** opens the Smart Campus sign-in screen or the portfolio itself.
 
-Scroll from the projects to the learning roadmap to see the clock, editor pointer and rocket move. With reduced motion enabled, scrolling leaves the models still.
+Scroll down to launch the rider. Tap him to wave, try both project switches, then follow the highlighted tech stack and learning path. Scroll back up to return him to his desk. With reduced motion enabled, scrolling leaves the models still.
+
+## Updating the rider artwork
+
+After editing the models, open the local preview and run this in the browser console to download a fresh `rider.webp`. Replace the copy in `assets/` with the download.
+
+```js
+const { createRenderer } = await import('./models.js');
+const { renderPoses } = await import('./rider.js');
+const renderer = createRenderer();
+const link = document.createElement('a');
+link.href = renderPoses(renderer).toDataURL('image/webp', 0.874);
+link.download = 'rider.webp';
+link.click();
+renderer.dispose();
+```

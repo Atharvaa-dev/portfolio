@@ -1,28 +1,59 @@
 import { createRenderer, makeModel } from './models.js';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const compact = matchMedia('(max-width: 740px), (pointer: coarse)');
 const clamp = (value, limit) => Math.min(limit, Math.max(-limit, value));
+
+let scrolling = false;
 
 export function start() {
   const renderer = createRenderer();
   const models = new Map();
+  const onScreen = new Set();
+  function activate(holder) {
+    if (!models.has(holder)) {
+      try {
+        models.set(holder, setup(holder, renderer));
+      } catch {
+        observer.unobserve(holder);
+        onScreen.delete(holder);
+        return;
+      }
+    }
+    models.get(holder).activate(true);
+  }
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
-      if (isIntersecting && !models.has(target)) {
-        try {
-          models.set(target, setup(target, renderer));
-        } catch {
-          observer.unobserve(target);
-          continue;
-        }
+      if (isIntersecting) {
+        onScreen.add(target);
+        if (!scrolling || models.has(target)) activate(target);
+      } else {
+        onScreen.delete(target);
+        models.get(target)?.activate(false);
       }
-      models.get(target)?.activate(isIntersecting);
     }
   });
-  for (const holder of document.querySelectorAll('.model')) observer.observe(holder);
+  for (const holder of document.querySelectorAll('[data-model]')) observer.observe(holder);
 
   let scheduled = false;
+  let settle;
+  function resume() {
+    scrolling = false;
+    for (const holder of onScreen) {
+      const model = models.get(holder);
+      if (model) model.requestFrame();
+      else activate(holder);
+    }
+  }
   function onScroll() {
+    if (compact.matches) {
+      // Leave each last frame in place during a swipe, including a running sketch.
+      // New scenes keep their posters until scrolling ends.
+      scrolling = true;
+      clearTimeout(settle);
+      settle = setTimeout(resume, 145);
+      return;
+    }
     if (scheduled || motion.matches) return;
     scheduled = true;
     requestAnimationFrame(() => {
@@ -33,6 +64,8 @@ export function start() {
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
   renderer.domElement.addEventListener('webglcontextlost', () => {
+    clearTimeout(settle);
+    onScreen.clear();
     observer.disconnect();
     for (const [holder, update] of models) {
       update.activate(false);
@@ -46,16 +79,11 @@ export function start() {
 function setup(holder, renderer) {
   const name = holder.dataset.model;
   const hero = name === 'developer';
-  const rocket = name === 'rocket';
   const draw = makeModel(renderer, name);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const aspect = rocket ? 1 : hero ? .8 : 756 / 1320;
-  const track = rocket && holder.closest('.flight');
-  const path = rocket && track.querySelector('path');
-  const phases = rocket && document.querySelectorAll('.phases li');
-  const pathLength = rocket && path.getTotalLength();
-  let stage = -1;
+  const aspect = hero ? .8 : 756 / 1320;
+  let previous = 0;
   let visible = false, frame = 0, idle = 0, reset = 0;
   let dragging = null, greeting = 0, typing = 0;
   const pose = { x: 0, y: 0, action: 0, yaw: 0, pitch: 0, progress: 0 };
@@ -67,14 +95,17 @@ function setup(holder, renderer) {
 
   function render(now) {
     frame = 0;
-    if (!visible) return;
+    if (!visible || scrolling) return;
     const reduced = motion.matches;
+    const dt = Math.max(1, Math.min(45, now - previous));
+    const blend = 1 - Math.exp(-dt / 73);
+    previous = now;
     let moving = false;
     for (const key in target) {
       const diff = target[key] - pose[key];
       if (reduced || Math.abs(diff) < .001) pose[key] = target[key];
       else {
-        pose[key] += diff * .2;
+        pose[key] += diff * blend;
         moving = true;
       }
     }
@@ -98,14 +129,14 @@ function setup(holder, renderer) {
 
     const { progress, yaw, pitch } = pose;
     const offset = hero ? -.39 : name === 'editor' ? -.27 : .28;
-    if (rocket) fly(progress);
-    const angle = rocket ? .62 * Math.sin(progress * Math.PI * 2) : yaw + progress * offset;
+    const angle = yaw + progress * offset;
     draw(ctx, angle, pitch, pose, progress);
+    if (!holder.classList.contains('ready')) holder.classList.add('ready');
     if (moving) requestFrame();
   }
 
   function resize() {
-    const ratio = Math.min(2, Math.max(1.45, devicePixelRatio));
+    const ratio = compact.matches ? Math.min(1.5, devicePixelRatio) : Math.min(2, Math.max(1.45, devicePixelRatio));
     const width = Math.min(1400, Math.round(holder.clientWidth * ratio));
     if (width === canvas.width) return;
     canvas.width = width;
@@ -117,26 +148,20 @@ function setup(holder, renderer) {
     target.pitch = vertical;
     requestFrame();
   }
-  function fly(t) {
-    // Follow the SVG curve, with space for the nose and tail at each end.
-    const pathInset = holder.offsetWidth / (2 * track.clientWidth);
-    const point = path.getPointAtLength(pathLength * (pathInset + t * (1 - 2 * pathInset)));
-    const x = point.x / 10;
-    const y = point.y / 115 * 100 - 50;
-    holder.style.transform = 'translate(calc(' + x + 'cqw - 50%), ' + y + '%)';
-    const active = Math.min(2, Math.floor(t * 3));
-    if (active !== stage) {
-      phases.forEach((item, i) => item.classList.toggle('active', i === active));
-      stage = active;
-    }
-  }
   function scroll() {
     if (!visible || dragging) return;
-    const rect = (track || holder).getBoundingClientRect();
+    // Keep scrolling on the compositor on phones. A tap or drag still renders in 3D.
+    if (compact.matches) {
+      if (target.progress) {
+        target.progress = 0;
+        requestFrame();
+      }
+      return;
+    }
+    const rect = holder.getBoundingClientRect();
     const centre = rect.top + rect.height / 2;
     let next;
     if (motion.matches) next = 0;
-    else if (rocket) next = Math.max(0, Math.min(1, (.91 - centre / innerHeight) / .73));
     else if (hero) next = Math.min(1, Math.max(0, -rect.top / rect.height));
     else next = clamp((.50 - centre / innerHeight) * 1.78, 1);
     if (next === target.progress) return;
@@ -161,7 +186,7 @@ function setup(holder, renderer) {
     if (!show || motion.matches) {
       typing = 0;
       target.x = target.y = 0;
-      if (!rocket && !dragging) restore();
+      if (!dragging) restore();
     }
     if (show) {
       resize();
@@ -172,19 +197,14 @@ function setup(holder, renderer) {
   }
 
   resize();
-  draw(ctx);
+  // First paint is scheduled by activate, so opening the page only renders each scene once.
   holder.prepend(canvas);
-  holder.classList.add('ready');
   new ResizeObserver(() => {
-    if (rocket) fly(pose.progress);
     if (visible) resize();
-  }).observe(track || holder);
+  }).observe(holder);
   motion.addEventListener('change', () => activate(visible));
-  const controller = { activate, scroll };
-  if (rocket) {
-    canvas.setAttribute('aria-hidden', 'true');
-    return controller;
-  }
+  compact.addEventListener('change', () => activate(visible));
+  const controller = { activate, scroll, requestFrame };
 
   const labels = { developer: 'developer', campus: 'campus', editor: 'code editor' };
   canvas.tabIndex = 0;

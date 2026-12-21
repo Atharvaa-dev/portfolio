@@ -221,7 +221,7 @@ strong { font-weight: 700; color: var(--ink) }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
 .ready img { visibility: hidden }
-.js .model:not([data-model="rocket"]) img { cursor: pointer }
+.js .model[data-model] img { cursor: pointer }
 .model.ready:has(canvas[role="slider"]) { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none }
 .model.ready canvas[role="slider"]:active { cursor: grabbing }
 .model canvas:focus-visible { outline-offset: -4px }
@@ -385,7 +385,7 @@ footer .link { color: var(--ink) }
 @media (prefers-reduced-motion: no-preference) {
   :root { scroll-behavior: smooth }
   .intro { animation: enter .65s both }
-  .art { animation: enter .8s .09s both }
+  .art { animation: enter .8s .09s backwards }
   .spark { animation: twinkle 4s infinite ease-in-out }
   .s2 { animation-delay: -2s }
   .s3 { animation-delay: -1s }
@@ -493,6 +493,61 @@ footer .link { color: var(--ink) }
   form { grid-template-columns: 1fr }
   footer, footer .link { font-size: .87rem }
 }
+/* Reserve landing space beside the headings. The rider never changes document flow. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .section-head { min-height: clamp(118px, 11vw, 156px); margin-block: -2rem 1rem }
+  .js #about h2, .js #skills h2 { width: fit-content }
+  .js #about { align-items: center }
+  .js #contact > div:first-child { padding-bottom: 6.5rem }
+  .js .flight { height: clamp(8.5rem, 14vw, 12rem); margin-block: 1.65rem 2.4rem }
+  .travelling .launchpad { visibility: hidden }
+  .travelling .art { opacity: var(--desk, 1) }
+  .travelling .art [data-model] { scale: var(--desk, 1) }
+  .skills dt { transition: color .22s, transform .22s }
+  .skills .lit dt { color: var(--hover); transform: translateX(4px) }
+}
+@media (max-width: 740px) and (prefers-reduced-motion: no-preference) {
+  .js #contact > div:first-child { padding-bottom: 0 }
+  .js #contact h2 { width: fit-content }
+  .js #projects h2, .js #about h2, .js #skills h2 {
+    max-width: calc(100% - clamp(82px, 25vw, 120px));
+    min-height: clamp(88px, 25vw, 120px);
+    margin-block: -1rem -.6rem;
+    text-wrap: balance;
+  }
+  .js .flight { height: 7.5rem }
+}
+@media (min-width: 741px) and (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .js #about h2 { padding-bottom: 124px }
+}
+.rider {
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 42%;
+  will-change: transform;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  overflow: hidden;
+}
+@media (max-width: 740px) {
+  .rider { width: 160px; height: 160px; margin: -80px 0 0 -80px }
+}
+.rider[hidden], body:has(.menu[aria-expanded="true"]) .rider { display: none }
+.rider img {
+  width: 400%;
+  max-width: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.rider:focus-visible { border-radius: 42%; outline-width: 9px }
 @media (max-width: 360px) {
   .actions { gap: .5rem }
   .actions .button { padding-inline: .76rem; gap: .4rem; font-size: .847rem }

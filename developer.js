@@ -138,7 +138,7 @@ function curls(head) {
   }
 }
 
-function clothes(scene) {
+function clothes(scene, riding) {
   // The open hoodie wraps around the shoulders and the sides of the T-shirt.
   oval(scene, navy, .755, 1.134, .579, 0, 2.662, -.369).rotation.x = .12;
   cylinder(scene, 0xd18a61, .356, .342, .808, 0, 3.841, -.233);
@@ -164,17 +164,20 @@ function clothes(scene) {
     oval(scene, 0xadafbb, .289, .124, .277, 1.002*s, 2.947, .052).rotation.x = -.723;
 
     // Cuffed trousers and low-top trainers.
-    sweep(scene, pants, [[.39*s,1.813,-.99,.24],[.455*s,1.845,-.68,.409],
+    const leg = new T.Group();
+    leg.position.x = riding ? .37*s : 0;
+    scene.add(leg);
+    sweep(leg, pants, [[.39*s,1.813,-.99,.24],[.455*s,1.845,-.68,.409],
       [.502*s,1.843,.284,.36],[.55*s,1.765,.764,.364],[.565*s,1.543,.904,.321],
       [.584*s,.783,1.011,.266],[.592*s,.455,1.019,.226]],36,20);
-    oval(scene, pants, .339, .343, .331, .543*s, 1.764, .763);
-    oval(scene, pants, .281, .118, .273, .587*s, .822, .996).rotation.z = -.208*s;
-    cylinder(scene, ink, .255, .247, .14, .591*s, .617, 1.016);
+    oval(leg, pants, .339, .343, .331, .543*s, 1.764, .763);
+    oval(leg, pants, .281, .118, .273, .587*s, .822, .996).rotation.z = -.208*s;
+    cylinder(leg, ink, .255, .247, .14, .591*s, .617, 1.016);
     const shoe = new T.Group();
-    scene.add(shoe);
+    leg.add(shoe);
     shoe.position.set(.595*s, 0, 1.016);
     shoe.rotation.y = .163*s;
-    shadow(shoe, 0, .221, 1.062, 1.845, .58);
+    if (!riding) shadow(shoe, 0, .221, 1.062, 1.845, .58);
     box(shoe, sole, .612, .169, 1.193, 0, .112, .239, .082);
     box(shoe, 0x35364a, .589, .352, 1.108, 0, .289, .22, .17, 4);
     box(shoe, 0x323247, .563, .435, .639, 0, .387, -.018, .161);
@@ -212,12 +215,16 @@ function arm(scene, s) {
   }
   joint(sleeve, palm, 0,0,.921);
   joint(scene, sleeve, 1.014*s, 2.82,.17);
-  return (wave, swing, type) => {
+  return (wave, swing, type, hold) => {
     const lift = s > 0 ? wave : 0;
     sleeve.rotation.set(.037 + type*.044 - lift*1.602, s*(-.517+.68*lift),
       lift * (-.421 + .134*swing), 'ZXY');
     palm.rotation.set(.104 - lift*.183, s*(.354 - lift*.42) - lift*.345*swing,
       s*.026 + lift*.562);
+    if (hold) {
+      sleeve.rotation.set(-.365, -.089, 0);
+      palm.rotation.set(-.02, .11, Math.PI);
+    }
     fingers.forEach((finger, i) => {
       finger.rotation.x = (1-lift)*(.128 + type*Math.cos(i*1.9)*.18) - lift*.145;
       finger.rotation.y = s * (i-1.5)*(.038 + lift*.198);
@@ -317,21 +324,26 @@ function desk(scene) {
   cylinder(pad,ink,.023,.023,.726,-.069,.163,.031).rotation.z = pi/2;
 }
 
-export function developer(scene) {
-  desk(scene);
-  chair(scene);
-  clothes(scene);
+export function developer(scene, riding = false) {
+  if (!riding) {
+    desk(scene);
+    chair(scene);
+  }
+  clothes(scene, riding);
   const head = new T.Group();
   const look = face(head);
   curls(head);
   joint(scene, head, 0,4.822,-.116);
-  head.scale.setScalar(.926);
+  head.scale.setScalar(riding ? 1.12 : .926);
   const left = arm(scene,1), right = arm(scene,-1);
   return (pose) => {
     const { x = 0, y = 0, wave = 0, swing = 0, type = 0 } = pose;
-    head.rotation.set(-.129 - .154*y, .393 + .29*x + .231*wave, -.047 + .073*x + .11*wave, 'YXZ');
+    if (riding) {
+      head.position.y = 4.932;
+      head.rotation.set(-.12 - y*.2, .795 + x*.32, .062 - wave*.116, 'YXZ');
+    } else head.rotation.set(-.129 - .154*y, .393 + .29*x + .231*wave, -.047 + .073*x + .11*wave, 'YXZ');
     look(pose);
     left(wave, swing, type);
-    right(0, 0, -type);
+    right(0, 0, -type, pose.item);
   };
 }
