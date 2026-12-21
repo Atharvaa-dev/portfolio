@@ -211,12 +211,28 @@ strong { font-weight: 700; color: var(--ink) }
 .art::after {
   content: "";
   position: absolute;
-  inset: 20% 21% 13% 17%;
-  border-radius: 27% 29% 28% 25%;
-  background: linear-gradient(135deg, #e0eeac, #bad96e);
+  left: 48%;
+  top: 49%;
+  width: 63%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(155deg, var(--accent), transparent);
+  opacity: .31;
   z-index: -1;
 }
-[data-theme="dark"] .art::after { background: linear-gradient(135deg, #58693c, #344524) }
+[data-theme="dark"] .art::after { opacity: .48 }
+.art .model::before {
+  content: "";
+  position: absolute;
+  inset: 31% 12% 34% 8%;
+  border: 1.5px dashed var(--accent);
+  opacity: .57;
+  border-radius: 50%;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  z-index: -1;
+}
 .model { position: relative; display: block }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
