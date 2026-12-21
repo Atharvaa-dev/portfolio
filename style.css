@@ -208,24 +208,49 @@ strong { font-weight: 700; color: var(--ink) }
   mask-image: radial-gradient(ellipse, black 19%, #000b 53%, transparent 73%);
   z-index: -1;
 }
+.art::after {
+  content: "";
+  position: absolute;
+  inset: 20% 21% 13% 17%;
+  border-radius: 27% 29% 28% 25%;
+  background: linear-gradient(135deg, #e0eeac, #bad96e);
+  z-index: -1;
+}
+[data-theme="dark"] .art::after { background: linear-gradient(135deg, #58693c, #344524) }
 .model { position: relative; display: block }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
 .ready img { visibility: hidden }
-[data-model="computer"].ready { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none }
-[data-model="computer"]:active { cursor: grabbing }
+.js .model:not([data-model="rocket"]) img { cursor: pointer }
+.model.ready:has(canvas[role="slider"]) { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none }
+.model.ready canvas[role="slider"]:active { cursor: grabbing }
+.model canvas:focus-visible { outline-offset: -4px }
+.greeting, .hint {
+  font: 600 clamp(1.15rem, 1.75vw, 1.55rem)/1 Caveat, cursive;
+  opacity: 0;
+  transition: opacity .25s, color .2s;
+}
+.greeting {
+  position: absolute;
+  right: 8%;
+  top: 5%;
+  min-height: 44px;
+  rotate: 9deg;
+  visibility: hidden;
+}
+.greeting svg { position: absolute; width: 3.25em; height: 2em; top: 83%; right: 23%; pointer-events: none }
+.greeting:is(:hover, :focus-visible) { color: var(--hover) }
+.greeting.enabled { opacity: 1; visibility: visible }
+.art .s3 { top: 54%; right: 10% }
 .spark, .hint { position: absolute; pointer-events: none }
 .spark { aspect-ratio: 1; height: auto }
 .s1 { width: 7.5%; left: 9%; top: 21%; color: var(--accent) }
 .s2 { width: 3.9%; left: 17%; top: 17% }
 .s3 { width: 5.6%; right: 8%; top: 48%; color: var(--accent) }
 .hint {
-  right: -2%;
+  right: 3%;
   bottom: 1%;
-  font: 600 clamp(1.15rem, 1.75vw, 1.55rem)/1 Caveat, cursive;
   rotate: -8deg;
-  opacity: 0;
-  transition: opacity .25s;
 }
 .hint svg { position: absolute; width: 3.2em; height: 2em; bottom: 1.15em; right: 0; transform: scaleY(-1) rotate(38deg) }
 .ready ~ .hint { opacity: 1 }
@@ -249,6 +274,61 @@ article { display: flex; flex-direction: column }
   background: var(--campus);
 }
 .project [data-model="editor"] { background: var(--editor) }
+.js .project .model {
+  --controls: 2.4rem;
+  padding-bottom: var(--controls);
+  transition: background-color .5s;
+}
+.project .model canvas { height: calc(100% - var(--controls)) }
+.project .model img { position: relative }
+.project [data-model="campus"].active { background-color: #202644 }
+.project [data-model="campus"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at 31% 33%, #fff 1px, transparent 1.6px) 0 0 / 79px 93px,
+    radial-gradient(circle at 27% 8%, #fff9 1px, transparent 1.4px) 0 0 / 57px 65px,
+    linear-gradient(#22274800 10%, #655e96 100%);
+  transition: opacity .45s;
+}
+.project [data-model="campus"].active::before { opacity: 1 }
+.scene-toggle, .drag-label { display: none; align-items: center; position: absolute; z-index: 1 }
+.scene-toggle.enabled, .ready .drag-label { display: flex }
+.drag-label {
+  gap: .32em;
+  bottom: calc(clamp(.5rem, 3cqw, 1rem) + 22px);
+  translate: 0 50%;
+  left: 1.1rem;
+  color: var(--body);
+  font-size: clamp(.75rem, 2.6cqw, .875rem);
+  pointer-events: none;
+}
+.active[data-model="campus"] .drag-label { color: white }
+.drag-label svg { width: 1.5em; height: 1.5em }
+.scene-toggle {
+  right: clamp(.5rem, 3cqw, 1rem);
+  bottom: clamp(.5rem, 3cqw, 1rem);
+  font-size: clamp(.78rem, 2.7cqw, .935rem);
+  font-weight: 650;
+  min-height: 44px;
+  background: var(--paper);
+  padding: .54em 1.05em;
+  border-radius: 2rem;
+  box-shadow: 0 2px 9px #1611200d;
+  transition: background .25s, color .25s, transform .2s;
+}
+.scene-toggle span { display: flex; align-items: center; gap: .5em }
+.active .scene-toggle span:first-child, .model:not(.active) .scene-toggle span:last-child { display: none }
+.scene-toggle:active { transform: scale(.96) }
+@media (hover: hover) {
+  .scene-toggle:hover { background: var(--ink); color: var(--paper) }
+}
+@container (max-width: 410px) {
+  .js .project .model { --controls: 2.92rem }
+  .drag-label { left: .85rem; bottom: calc(.5rem + 19.5px) }
+  .scene-toggle { min-height: 39px; right: .5rem; bottom: .5rem; padding: .5em .85em }
+}
 h3 { margin: 1.42rem 0 .8rem; font-size: clamp(1.22rem, 1.72vw, 1.57rem); letter-spacing: -.033em; display: flex; justify-content: space-between; gap: .65rem }
 h3 svg { width: .9em; height: .95em; transition: transform .23s }
 article p, .story p, .phases p { color: var(--body); font-size: 1.06rem; line-height: 1.65 }
@@ -299,7 +379,7 @@ footer .link { color: var(--ink) }
   .link:hover, .theme:hover, .copy:hover, nav a:hover, .social a:hover { color: var(--hover) }
   .social a:hover { transform: translateY(-3px) }
   .section-head:hover h2 svg { transform: rotate(90deg) }
-  .project:hover h3 svg { transform: translate(3px, -3px) }
+  .project > a:hover h3 svg { transform: translate(3px, -3px) }
 }
 .button:active, .social a:active { transform: scale(.96) }
 @media (prefers-reduced-motion: no-preference) {
@@ -346,6 +426,7 @@ footer .link { color: var(--ink) }
   .phases p { font-size: .95rem }
   .phases h3 { line-height: 1.14 }
   .block { padding-block: 3.6rem }
+  .greeting { font-size: 1.07rem; right: 2%; top: 0 }
   .hint { font-size: 1rem; bottom: -5% }
 }
 @media (min-width: 741px) and (max-width: 900px) {

@@ -77,6 +77,35 @@ form.addEventListener('submit', event => {
     '&body=' + encodeURIComponent(body);
 });
 
+// The same actions switch between still poses on devices without WebGL.
+for (const button of document.querySelectorAll('[data-action]')) {
+  const holder = button.closest('.model') || button.parentElement.querySelector('.model');
+  const { model } = holder.dataset;
+  const poster = holder.querySelector('img');
+  const hero = model === 'developer';
+  let timer;
+
+  function updatePoster() {
+    const variant = holder.classList.contains('active') ? '-active' : '';
+    poster.src = 'assets/' + model + variant + '.webp';
+  }
+  function setActive(active) {
+    holder.classList.toggle('active', active);
+    if (holder.classList.contains('ready')) holder.dispatchEvent(new Event('scenechange'));
+    else updatePoster();
+  }
+  button.addEventListener('click', () => {
+    setActive(hero || !holder.classList.contains('active'));
+    if (hero) {
+      clearTimeout(timer);
+      timer = setTimeout(() => setActive(false), 1720);
+    }
+  });
+  holder.addEventListener('poster', updatePoster);
+  poster.addEventListener('click', () => button.click());
+  button.classList.add('enabled');
+}
+
 // The page and all links work before Three.js is downloaded, including on file://.
 if (location.protocol !== 'file:' && 'IntersectionObserver' in window && 'WebGL2RenderingContext' in window) {
   import('./interaction.js').then(({ start }) => start()).catch(() => {

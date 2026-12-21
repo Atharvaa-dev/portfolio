@@ -28,6 +28,11 @@
     <symbol id="linkedin" viewBox="0 0 24 24">
       <path stroke="none" fill="currentColor" fill-rule="evenodd" d="M3.5 1.5h17a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2ZM5 9.4v9.7h3.1V9.4H5ZM6.55 4.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm3.6 4.9v9.7h3.07v-4.78c0-1.26.25-2.46 1.82-2.46 1.54 0 1.57 1.45 1.57 2.55v4.69h3.05v-5.29c0-2.62-.56-4.66-3.62-4.66-1.47 0-2.44.81-2.84 1.57h-.04V9.4Z"/>
     </symbol>
+    <symbol id="night" viewBox="0 0 24 24"><path d="M20.8 14.1A9.2 9.2 0 0 1 9.9 3.2a9.1 9.1 0 0 0 10.9 10.9Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+    <symbol id="day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="spin" viewBox="0 0 24 24"><path d="M4 9C.8 10.3.4 13 3.1 14.7c3.8 2.4 13.5 2.5 17.6-.1C25 12 21.5 8 15 8H8m3-3L8 8l3 3"/></symbol>
     <symbol id="spark" viewBox="0 0 48 48">
       <path fill="currentColor" stroke="none" d="M24 0C27 18 30 21 48 24 30 27 27 30 24 48 21 30 18 27 0 24 18 21 21 18 24 0Z"/>
     </symbol>
@@ -50,7 +55,7 @@
       <div class="tools">
         <button type="button" class="theme" aria-label="Toggle dark mode" aria-pressed="false">
           <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M20.8 14.1A9.2 9.2 0 0 1 9.9 3.2a9.1 9.1 0 1 0 10.9 10.9Z"/></svg>
-          <svg viewBox="0 0 24 24" class="sun" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg>
+          <svg class="sun" aria-hidden="true"><use href="#day"/></svg>
         </button>
         <a class="button talk" href="#contact">Let’s talk <svg aria-hidden="true"><use href="#out"/></svg></a>
         <button type="button" class="menu" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span></span><span></span></button>
@@ -79,12 +84,16 @@
         </div>
       </div>
       <div class="art">
-        <div class="model" data-model="computer">
-          <img src="assets/computer.webp" width="1500" height="1200" fetchpriority="high" alt="A retro desktop computer with a smiling pixel face and a little potted plant">
+        <div class="model" data-model="developer">
+          <img src="assets/developer.webp" width="1500" height="1200" fetchpriority="high" alt="A curly-haired developer in a hoodie, smiling over his laptop at a wooden desk">
         </div>
         <svg aria-hidden="true" class="spark s1"><use href="#spark"/></svg>
         <svg aria-hidden="true" class="spark s2"><use href="#spark"/></svg>
         <svg aria-hidden="true" class="spark s3"><use href="#spark"/></svg>
+        <button type="button" class="greeting" data-action aria-label="Tap to wave at the developer">
+          tap to wave
+          <svg viewBox="0 0 92 52" aria-hidden="true"><path d="M85 7Q73 45 8 32M26 20Q15 28 7 32Q16 39 21 48"/></svg>
+        </button>
         <div class="hint" aria-hidden="true">drag to rotate
           <svg viewBox="0 0 86 52"><path d="M81 7Q58 35 17 33M30 20Q22 27 12 33Q21 41 32 44"/></svg>
         </div>
@@ -99,8 +108,15 @@
       <div class="projects">
         <article id="campus-details">
           <div class="project">
+            <div class="model" data-model="campus">
+              <img src="assets/campus.webp" alt="" width="1320" height="756" loading="lazy">
+              <span class="drag-label" aria-hidden="true"><svg><use href="#spin"/></svg>Drag to rotate</span>
+              <button type="button" class="scene-toggle" data-action>
+                <span><svg aria-hidden="true"><use href="#night"/></svg>Night view</span>
+                <span><svg aria-hidden="true"><use href="#day"/></svg>Day view</span>
+              </button>
+            </div>
             <a href="https://github.com/Atharvaa-dev/smart-campus-management" target="_blank" rel="noopener noreferrer">
-              <div class="model" data-model="campus"><img src="assets/campus.webp" alt="" width="1320" height="756" loading="lazy"></div>
               <h3>Smart Campus Management <svg aria-hidden="true"><use href="#out"/></svg></h3>
             </a>
           </div>
@@ -117,15 +133,22 @@
         </article>
         <article id="portfolio-details">
           <div class="project">
+            <div class="model" data-model="editor">
+              <img src="assets/editor.webp" alt="" width="1320" height="756" loading="lazy">
+              <span class="drag-label" aria-hidden="true"><svg><use href="#spin"/></svg>Drag to rotate</span>
+              <button type="button" class="scene-toggle" data-action>
+                <span><svg aria-hidden="true"><use href="#play"/></svg>Run sketch</span>
+                <span><svg aria-hidden="true"><use href="#stop"/></svg>Stop sketch</span>
+              </button>
+            </div>
             <a href="https://github.com/Atharvaa-dev/portfolio" target="_blank" rel="noopener noreferrer">
-              <div class="model" data-model="editor"><img src="assets/editor.webp" alt="" width="1320" height="756" loading="lazy"></div>
               <h3>Interactive Portfolio <svg aria-hidden="true"><use href="#out"/></svg></h3>
             </a>
           </div>
           <p>A responsive portfolio with 3D scenes you can explore.</p>
           <ul class="tags"><li>Three.js</li><li>JavaScript</li><li>CSS3</li><li>HTML5</li></ul>
           <ul class="highlights">
-            <li>Modelled the computer and project illustrations with Three.js.</li>
+            <li>Built a 3D character that follows your pointer and waves when you tap.</li>
             <li>Shared one renderer across scenes and paused offscreen animations to reduce graphics work.</li>
           </ul>
           <div class="links">
