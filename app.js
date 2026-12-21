@@ -94,11 +94,20 @@ for (const button of document.querySelectorAll('[data-action]')) {
     if (holder.classList.contains('ready')) holder.dispatchEvent(new Event('scenechange'));
     else updatePoster();
   }
+  function endWaveAfterDelay() {
+    clearTimeout(timer);
+    timer = setTimeout(() => setActive(false), 1720);
+  }
   button.addEventListener('click', () => {
     setActive(hero || !holder.classList.contains('active'));
-    if (hero) {
-      clearTimeout(timer);
-      timer = setTimeout(() => setActive(false), 1720);
+    if (!hero) return;
+    clearTimeout(timer);
+    if (holder.classList.contains('ready') || poster.complete) endWaveAfterDelay();
+    else {
+      // On a slow connection the alternate still can take longer to load than a wave.
+      poster.decode().catch(() => {}).then(() => {
+        if (holder.classList.contains('active')) endWaveAfterDelay();
+      });
     }
   });
   holder.addEventListener('poster', updatePoster);
