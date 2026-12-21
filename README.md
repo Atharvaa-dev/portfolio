@@ -12,11 +12,11 @@ Run `python -m http.server 8000 --bind 127.0.0.1` from the repository root and o
 - `style.css` contains the responsive layout, themes and motion preferences.
 - `app.js` handles navigation, theme storage and contact actions. The form opens a draft in the visitor’s email client.
 - `models.js` builds the computer, campus, editor and roadmap rocket with Three.js. `interaction.js` handles scroll, drag, touch and keyboard controls and draws only when a scene changes.
-- `assets/` includes JPEG screenshots, WebP renders for browsers without WebGL, locally hosted fonts and a tree-shaken Three.js r180 module. Font and library licenses sit alongside the files.
+- `assets/` includes WebP renders for browsers without WebGL, locally hosted fonts and a tree-shaken Three.js r180 module. Font and library licenses sit alongside the files.
 
 ## Interaction checks
 
-Drag horizontally over the computer, or focus it and press the arrow keys. Home resets the view. Hover over a project illustration to change the viewing angle. Open a screenshot from the thumbnail and use the arrow keys to move between projects. Escape closes the gallery.
+Drag horizontally over the computer, or focus it and press the arrow keys. Home resets the view. Hover over a project illustration to change the viewing angle.
 
 Each title and illustration links to the project repository. **Live Demo** opens the Smart Campus sign-in screen or the portfolio itself.
 
