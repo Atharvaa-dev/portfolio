@@ -329,7 +329,14 @@ strong { font-weight: 700; color: var(--ink) }
 .model { position: relative; display: block }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
+.model:not(.ready) canvas { visibility: hidden }
 .ready img { visibility: hidden }
+@media (prefers-reduced-motion: no-preference) {
+  /* Cross-fade the poster only after the first complete 3D frame arrives. */
+  .model.ready img { opacity: 0; transition: opacity .18s, visibility 0s .18s; pointer-events: none }
+  .model.ready canvas { animation: reveal-model .18s ease-out }
+  @keyframes reveal-model { from { opacity: 0 } }
+}
 .js .model[data-model] img { cursor: pointer }
 .model.ready canvas[role="slider"] { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none }
 .model.ready canvas[role="slider"]:active { cursor: grabbing }
@@ -1039,7 +1046,13 @@ h3 { margin: 1.42rem 0 .8rem; font-size: clamp(1.22rem, 1.72vw, 1.57rem); letter
 }
 @media (max-width: 740px), (pointer: coarse) {
   /* Keep the first swipe through the portrait and skill grid inexpensive. */
-  .portrait-face:first-child::before { background: #e8d9bdbf; clip-path: none }
+  .portrait { transform: none }
+  .portrait:not(.turnable) { perspective: none }
+  .portrait:not(.turnable) .portrait-inner { transform-style: flat }
+  .portrait:not(.turnable) .portrait-face { backface-visibility: visible }
+  .portrait:not(.turnable) .portrait-back { visibility: hidden; transform: none }
+  .portrait-face:first-child::before { display: none }
+  .photo, .photo img { border-radius: 0 }
   .photo { background: #ffbd8b }
   .story > p strong {
     background: none;
@@ -1498,7 +1511,7 @@ footer.wrap {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
-.rider-sprite { display: block; position: absolute; inset: 0; overflow: hidden }
+.rider-sprite { display: block; position: absolute; inset: 0; overflow: hidden; contain: paint }
 .plume { position: absolute; left: 88%; top: 78%; pointer-events: none }
 .plume i {
   position: absolute;
@@ -1528,6 +1541,8 @@ footer.wrap {
 }
 .rider[hidden], body:has(.menu[aria-expanded="true"]) .rider { display: none }
 .rider img {
+  /* Slide the decoded sheet within one clipped layer when the pose changes. */
+  will-change: transform;
   width: 400%;
   max-width: none;
   position: absolute;

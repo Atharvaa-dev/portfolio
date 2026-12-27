@@ -6,6 +6,7 @@
   const photo = portrait.querySelector('img');
 
   function showBack(open) {
+    portrait.classList.add('turnable');
     portrait.classList.toggle('flipped', open);
     flip.setAttribute('aria-expanded', String(open));
     flip.setAttribute('aria-label', open ? 'Back to portrait' : 'Flip portrait to see what I’m looking for');

@@ -2,7 +2,17 @@ import * as T from './assets/vendor/three.js';
 
 const pi = Math.PI;
 // Pick geometry once at construction. Turning a phone must not rebuild its meshes.
-export const lightMeshes = matchMedia('(pointer: coarse), (max-width: 740px)').matches;
+export const lightMeshes = typeof matchMedia !== 'function' ||
+  matchMedia('(pointer: coarse), (max-width: 740px)').matches;
+
+// The render worker also paints the laptop, project labels and soft shadows.
+export function textureCanvas(width, height) {
+  if (typeof document === 'undefined') return new OffscreenCanvas(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
 
 export function part(parent, shape, material, x, y, z) {
   const obj = new T.Mesh(shape, typeof material === 'number'
@@ -34,9 +44,7 @@ export function oval(parent, color, w, h, d, x, y, z) {
 }
 
 export function surface(w, h, paint) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  const canvas = textureCanvas(w, h);
   paint(canvas.getContext('2d'));
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;

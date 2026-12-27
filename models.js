@@ -215,9 +215,11 @@ const views = {
 };
 
 // One shared renderer. Each canvas keeps its last frame while offscreen or idle.
-export function createRenderer() {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.shadowMap.enabled = true;
+export function createRenderer(economy = false) {
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !economy, alpha: true, powerPreference: 'low-power' });
+  // Ground and contact shadows come from the meshes even without a shadow map.
+  renderer.shadowMap.enabled = !economy;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   return renderer;
@@ -260,8 +262,7 @@ export function makeModel(renderer, name) {
     scene.add(display);
   }
   let first = true;
-  return (ctx, yaw = 0, pitch = 0, pose = {}, progress = 0) => {
-    const { width, height } = ctx.canvas;
+  function render(width, height, yaw = 0, pitch = 0, pose = {}, progress = 0) {
     const zoom = pose.screen || 0;
     const close = zoom*zoom*(3 - 2*zoom);
     const visit = pose.visit || 0;
@@ -298,7 +299,17 @@ export function makeModel(renderer, name) {
     renderer.shadowMap.needsUpdate = first;
     renderer.render(scene, camera);
     first = false;
+    return renderer.domElement;
+  }
+
+  // Keep a synchronous drawing entry point for the offline rider artwork.
+  function draw(ctx, ...args) {
+    const { width, height } = ctx.canvas;
+    render(width, height, ...args);
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(renderer.domElement, 0, 0);
-  };
+  }
+  draw.render = render;
+  draw.prepare = () => renderer.compileAsync(scene, camera);
+  return draw;
 }

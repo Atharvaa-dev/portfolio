@@ -20,9 +20,15 @@
         document.documentElement.classList.remove('opening-section')
       }), { once: true })
     }
-    // Let the browser fetch Three.js while the page loads, before it discovers nested imports.
-    if (location.protocol !== 'file:' && !location.hash && 'WebGL2RenderingContext' in window) {
-      for (const href of ['assets/vendor/three.js', 'models.js']) {
+    // Let the browser fetch controls early. A mobile worker loads its own
+    // copy of Three.js, so skip parsing that large module on the page.
+    if (location.protocol !== 'file:' && 'WebGL2RenderingContext' in window) {
+      const files = ['interaction.js', 'graphics.js', 'hero-motion.js', 'project-motion.js']
+      const mobile = matchMedia('(pointer: coarse), (max-width: 740px)').matches
+      if (!location.hash && !(mobile && window.Worker && window.OffscreenCanvas?.prototype.transferToImageBitmap)) {
+        files.push('assets/vendor/three.js', 'models.js')
+      }
+      for (const href of files) {
         const link = document.createElement('link')
         link.rel = 'modulepreload'
         link.href = href
@@ -166,7 +172,7 @@
               <button type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#photo"/></svg>Screenshots</button>
             </div>
             <div class="model">
-              <img alt="" width="1320" height="756" loading="lazy">
+              <img alt="" width="1320" height="756" loading="lazy" decoding="async">
               <span class="drag-label" aria-hidden="true"><svg><use href="#spin"/></svg>Drag to rotate</span>
               <button type="button" class="scene-toggle" data-action>
                 <span><svg aria-hidden="true"><use/></svg></span>

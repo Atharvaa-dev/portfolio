@@ -1,9 +1,11 @@
-import { createRenderer, makeModel } from './models.js';
+import { createGraphics } from './graphics.js';
 import { projectMotion } from './project-motion.js';
 import { createMotion } from './hero-motion.js';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-width: 740px), (pointer: coarse)');
+const economy = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 ||
+  navigator.connection?.saveData === true;
 const clamp = (value, limit) => Math.min(limit, Math.max(-limit, value));
 
 let scrolling = false;
@@ -11,7 +13,7 @@ let lastDraw = -1;
 const waiting = new Set();
 
 export function start() {
-  const renderer = createRenderer();
+  const renderer = createGraphics(compact.matches || economy, economy, contextLost);
   const models = new Map();
   const onScreen = new Set();
   const dialog = document.querySelector('.project-dialog');
@@ -85,7 +87,7 @@ export function start() {
   }
   function onScroll() {
     if (motion.matches) return;
-    if (compact.matches) {
+    if (compact.matches || economy) {
       // Leave each last frame in place during a swipe, including a running sketch.
       // New scenes keep their posters until scrolling ends.
       scrolling = true;
@@ -106,7 +108,8 @@ export function start() {
     clearTimeout(settle);
     if (scrolling) resume();
   });
-  renderer.domElement.addEventListener('webglcontextlost', () => {
+  if (document.querySelector('.toolbar').classList.contains('scrolling')) onScroll();
+  function contextLost() {
     clearTimeout(settle);
     onScreen.clear();
     observer.disconnect();
@@ -116,18 +119,20 @@ export function start() {
       holder.dispatchEvent(new Event('poster'));
       holder.querySelector('canvas')?.remove();
     }
-  });
+  }
 }
 
 function setup(holder, renderer) {
   const name = holder.dataset.model;
   const hero = name === 'developer';
-  const draw = makeModel(renderer, name);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+  const mobile = () => compact.matches || economy;
   const aspect = hero ? .8 : 756 / 1320;
   let previous = 0, nextFrame = 0;
-  let slowFrames = 0, mobileRatio = 1.5, pendingWidth = 0;
+  let slowFrames = 0, mobileRatio = economy ? 1.15 : 1.5, pendingWidth = 0;
+  let drawing = false, refresh = false, failed = false;
   let visible = false, frame = 0, reset = 0;
   let dragging = null, greeting = 0, reaction = -Infinity;
   const animate = hero && createMotion();
@@ -141,13 +146,19 @@ function setup(holder, renderer) {
   const target = { ...pose };
   const project = !hero && projectMotion(holder, pose, motion);
 
-  function requestFrame() {
-    if (!frame && visible && !scrolling && !document.hidden) frame = requestAnimationFrame(render);
+  function wanted() {
+    return visible && !failed && !scrolling && !document.hidden && !holder.hidden;
   }
 
-  function render(now) {
+  function requestFrame() {
+    if (!wanted() || frame) return;
+    if (drawing) refresh = true;
+    else frame = requestAnimationFrame(render);
+  }
+
+  async function render(now) {
     frame = 0;
-    if (!visible || scrolling || document.hidden || holder.hidden) {
+    if (!wanted()) {
       waiting.delete(render);
       return;
     }
@@ -159,14 +170,15 @@ function setup(holder, renderer) {
         greeting || now-reaction < 1000 || pose.type > 0 ||
         pose.stretch > 0 || pose.grip > 0 || pose.point !== target.point ||
         pose.screen !== target.screen || pose.yaw !== target.yaw || pose.x !== target.x || pose.y !== target.y;
-      const fps = compact.matches ? (acting ? 30 : 20) : (acting ? 60 : hero ? 30 : 24);
+      const fps = economy ? (acting ? 24 : 15) :
+        compact.matches ? (acting ? 30 : 20) : (acting ? 60 : hero ? 30 : 24);
       if (previous && now < nextFrame - 1.5) {
         requestFrame();
         return;
       }
       // On touchscreens stagger simultaneous draws. Retain the order of
       // waiting scenes so even a slow device gives every visible card a turn.
-      if (compact.matches) {
+      if (mobile()) {
         waiting.add(render);
         if (lastDraw === now || waiting.values().next().value !== render) {
           requestFrame();
@@ -179,10 +191,10 @@ function setup(holder, renderer) {
     }
     // Some high-DPI devices cannot sustain the frame budget. Lower the
     // render resolution only after repeated misses, never on a single hitch.
-    if (compact.matches && !reduced && mobileRatio > 1 && elapsed < 200) {
-      slowFrames = elapsed > 61 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames >= 7) {
-        mobileRatio -= .25;
+    if (mobile() && !reduced && mobileRatio > 1 && elapsed < 220) {
+      slowFrames = elapsed > (economy ? 85 : 61) ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 5) {
+        mobileRatio = Math.max(1, mobileRatio - .25);
         slowFrames = 0;
         resize();
       }
@@ -208,22 +220,43 @@ function setup(holder, renderer) {
     const { progress, yaw, pitch } = pose;
     const offset = hero ? -.39 : name === 'editor' ? -.27 : .28;
     const angle = yaw + progress * offset;
-    // Setting canvas.width clears the frame. Commit a resize only when
-    // we can draw its replacement, including during phone rotation.
-    if (pendingWidth && pendingWidth !== canvas.width) {
-      canvas.width = pendingWidth;
-      canvas.height = Math.round(pendingWidth * aspect);
-    }
     lastDraw = now;
-    draw(ctx, angle, pitch, pose, progress);
-    if (!holder.classList.contains('ready')) holder.classList.add('ready');
-    if (project) project.afterDraw();
-    if (!reduced) requestFrame();
+    const width = pendingWidth, height = Math.round(width * aspect);
+    let image;
+    drawing = true;
+    refresh = false;
+    try {
+      image = await renderer(name, [width, height, angle, pitch, pose, progress], wanted);
+      if (!image || !wanted() || width !== pendingWidth || reduced !== motion.matches) return;
+      if (refresh && !holder.classList.contains('ready')) return;
+      // Leave the last good frame in place across resizes and late worker replies.
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(image, 0, 0);
+      if (!holder.classList.contains('ready')) {
+        holder.classList.add('ready');
+        previous = nextFrame = 0;
+        if (hero && greeting) greeting = performance.now();
+      }
+      if (project) project.afterDraw();
+    } catch {
+      failed = true;
+      holder.classList.remove('ready');
+      holder.dispatchEvent(new Event('poster'));
+      canvas.remove();
+    } finally {
+      image?.close?.();
+      drawing = false;
+      if (refresh || !motion.matches) requestFrame();
+    }
   }
 
   function resize() {
-    const ratio = compact.matches ? Math.min(mobileRatio, devicePixelRatio) : Math.min(2, Math.max(1.45, devicePixelRatio));
-    const max = hero ? (compact.matches ? 720 : 1040) : (compact.matches ? 680 : 980);
+    const ratio = mobile() ? Math.min(mobileRatio, devicePixelRatio) : Math.min(2, Math.max(1.45, devicePixelRatio));
+    const max = economy ? 480 : hero ? (compact.matches ? 720 : 1040) : (compact.matches ? 680 : 980);
     const width = Math.min(max, Math.round(holder.clientWidth * ratio));
     if (!width || width === pendingWidth) return;
     pendingWidth = width;
@@ -237,7 +270,7 @@ function setup(holder, renderer) {
   function scroll() {
     if (!visible || dragging) return;
     // Keep scrolling on the compositor on phones. A tap or drag still renders in 3D.
-    if (compact.matches) {
+    if (mobile()) {
       if (target.progress) {
         target.progress = 0;
         requestFrame();
@@ -320,7 +353,10 @@ function setup(holder, renderer) {
     if (hero) {
       greeting = active ? performance.now() : 0;
       target.point = target.x = target.y = 0;
-    } else target.action = Number(active);
+    } else {
+      target.action = Number(active);
+      if (!holder.classList.contains('ready')) pose.action = target.action;
+    }
     restore();
   }
   holder.addEventListener('scenechange', action);
@@ -334,6 +370,7 @@ function setup(holder, renderer) {
     const theme = document.querySelector('.theme');
     holder.addEventListener('screenchange', () => {
       target.screen = Number(holder.parentElement.classList.contains('screen-open'));
+      if (!holder.classList.contains('ready')) pose.screen = target.screen;
       target.point = target.x = target.y = 0;
       restore();
     });

@@ -137,8 +137,8 @@ for (const button of document.querySelectorAll('[data-action]')) {
   }
   function setActive(active) {
     holder.classList.toggle('active', active);
-    if (holder.classList.contains('ready')) holder.dispatchEvent(new Event('scenechange'));
-    else updatePoster();
+    holder.dispatchEvent(new Event('scenechange'));
+    if (!holder.classList.contains('ready')) updatePoster();
   }
   function endWaveAfterDelay() {
     clearTimeout(timer);

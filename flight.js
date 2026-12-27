@@ -242,7 +242,9 @@
     invalidate();
   }
 
-  image.addEventListener('load', () => {
+  image.addEventListener('load', async () => {
+    // Decode the pose sheet before its first appearance in a swipe.
+    if (image.decode) await image.decode().catch(() => {});
     ready = true;
     preference();
   });

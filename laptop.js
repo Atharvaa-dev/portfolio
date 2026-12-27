@@ -1,12 +1,10 @@
 import * as T from './assets/vendor/three.js';
-import { part } from './parts.js';
+import { part, textureCanvas } from './parts.js';
 
 // Paint the editor once. The display is on the inside of the lid, facing the keys.
 // A duplicate run of lines lets the texture coordinates wrap without a jump.
 function panel(lid, width, height, y, pixels, paint) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = pixels;
+  const canvas = textureCanvas(640, pixels);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#171a32';
   ctx.fillRect(0, 0, canvas.width, pixels);
