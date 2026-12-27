@@ -18,12 +18,20 @@ Run `python -m http.server 8000 --bind 127.0.0.1` from the repository root and o
 - `hero-motion.js` times breathing, typing, blinking, stretching, a coffee break, the wave and the theme reaction. `laptop.js` paints a code texture once and scrolls the visible portion as the character types.
 - `models.js` sets up the Three.js cameras, lights, campus and roadmap rocket. The developer has a screen light and a close-up camera position. `parts.js` contains the shared shapes and mesh batching.
 - `project-motion.js` uses GSAP and ScrollTrigger 3.13.0 from `assets/vendor/` under the [GSAP standard license](https://gsap.com/standard-license/). ScrollTrigger restarts the campus gate sequence on entry. The shared render clock advances the paused timelines only while visible. The campus visit eases into the doorway before the gallery opens.
-- `interaction.js` handles drag, touch and keyboard controls. On touchscreens the scenes take turns drawing, targeting 30 frames per second during gestures and 20 between gestures. Devices reporting at most 4 GB of memory, four logical cores or a data saving preference use a smaller canvas, fewer effects and targets of 24 and 15 frames per second. After repeated slow frames each scene can reduce its resolution independently.
+- `interaction.js` handles drag, touch and keyboard controls. Live scenes on touchscreens take turns drawing and reduce resolution independently after repeated slow frames. Turning live animation off releases the renderer and leaves the page and contact form in place.
 - `graphics.js` and `scene-worker.js` share one Three.js renderer across the visible scenes. On compatible phones a worker prepares the geometry and returns one frame at a time. Other browsers prepare scenes in stages on the page. Interactive stills stay visible until a complete frame is available. WebGL drawing pauses during mobile swipes, in background tabs, outside the viewport and while the project dialog is open.
 - `parts.js` and `developer.js` reduce the detail of small curved surfaces on touchscreens and narrow windows. The phone layouts use `assets/dots.webp` and `assets/sky.webp` for the dotted hero backdrop and night sky.
 - `flight.js` moves the developer between the section headings, cards and learning path. `rider.js` combines the original Three.js character and rocket to generate the 16 poses in `assets/rider.webp`. The browser moves one image with CSS transforms while scrolling.
-- `roadmap.js` measures the centers of the three milestone icons after layout changes. The SVG and the rider use the same curves. ScrollTrigger drives a paused GSAP timeline with a short stop for each pose. The phone route runs beside the descriptions, and wider screens have a horizontal route with a short sticky interval.
+- `roadmap.js` measures the centers of the three milestone icons after layout changes. The SVG and rider use the same curves. The full version uses ScrollTrigger and GSAP. The lightweight version calculates the same stops directly from scroll position.
 - `assets/` includes WebP renders for browsers without WebGL, locally hosted fonts and a tree-shaken Three.js r180 module. Font and library licenses sit alongside the files.
+
+## Live 3D and older devices
+
+The **Live 3D** switch beside the character controls both models. The browser remembers a manual choice. The initial setting is off when the browser reports 4 GB of memory or less, four logical cores or fewer, data saving, a 2G connection, reduced motion or no support for container units. Browsers missing the required graphics or observer APIs use still renders without a switch.
+
+When starting in lightweight mode, the page skips Three.js, GSAP and ScrollTrigger. Tap the character to wave, choose **View screen**, or try the campus night view and dashboard. The rider keeps moving at up to about 30 updates per second while the page scrolls normally. Reduced motion keeps the rider stationary and disables automatic movement.
+
+If repeated live draws take over 110 ms, the page switches back to stills for the current tab. A single slow frame during initialization does not trigger the change. Turning the switch back on restores rotation. To test the automatic default again, clear the `effects` key in both local storage and session storage.
 
 ## Contact delivery
 
@@ -76,6 +84,7 @@ Scroll down to launch the rider. Tap him to wave, try the campus night view, the
 ## Mobile and motion checks
 
 - Start with an empty cache and swipe immediately to Contact. The rider should follow the page without starting a 3D scene at every stop. Return to the top and try **View screen** while the model loads. The camera should keep the requested view when the live scene replaces the still.
+- With **Live 3D** off, reload and check that no worker, Three.js or animation libraries load. Test the wave, screen, campus controls and three roadmap stops. Switch live rendering on and off twice and check that the page keeps its position.
 - Block `scene-worker.js` and reload. The scenes should still respond to rotation using the browser's in-page renderer. Disable WebGL as well to check the still-image controls.
 - Open [Contact](http://127.0.0.1:8000/#contact) in a fresh tab. Confirm the form is ready without loading the 3D scenes. Choose **Back to top** and check that the character responds to a tap.
 - Swipe up and down from the middle of each model. The page should move without activating the model. Drag horizontally to rotate it. Turn the phone sideways and confirm the scene stays visible and both sets of controls fit.
@@ -103,6 +112,8 @@ Run `npx esbuild three-entry.js --bundle --minify --format=esm --legal-comments=
 ## Updating the rider artwork
 
 After editing the models, open the local preview and run this in the browser console to download a fresh `rider.webp`. Replace the copy in `assets/` with the download.
+
+For `rider-lite.webp`, pass 160 as the second argument to `renderPoses` and use WebP quality 0.86. The smaller developer poses use 760 × 608 pixels and the campus uses 660 × 378 pixels. Each has the same name as the original render with `-lite` before the file extension.
 
 ```js
 const { createRenderer } = await import('./models.js');

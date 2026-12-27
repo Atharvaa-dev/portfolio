@@ -11,9 +11,14 @@ function createRoadmap(request, reduced) {
   const trail = track.querySelector('.travelled');
   const replay = section.querySelector('.replay');
   const clamp = n => Math.max(0, Math.min(1, n));
+  // Match the GSAP easing on the library-free path.
+  const leg = n => {
+    const t = clamp(n);
+    return t < .5 ? 2*t*t : 1-2*(1-t)**2;
+  };
   const distance = { legs: 0 };
   // A short rest at each stop gives the rider time to show the new prop.
-  const timeline = gsap?.timeline({ paused: true })
+  const timeline = gsap && gsap.timeline({ paused: true })
     .to(distance, { legs: 1, duration: .32, ease: 'power1.inOut' }, .14)
     .to(distance, { legs: 2, duration: .33, ease: 'power1.inOut' }, .58);
 
@@ -31,7 +36,7 @@ function createRoadmap(request, reduced) {
   }
 
   function reset() {
-    trigger?.kill();
+    if (trigger) trigger.kill();
     trigger = null;
     replayAt = null;
     lastFrame = landedAt = -Infinity;
@@ -139,7 +144,7 @@ function createRoadmap(request, reduced) {
     const progress = replaying ? clamp((now-replayAt)/4250) :
       trigger ? trigger.progress : clamp((y-start)/(end-start));
     if (timeline) timeline.time(progress);
-    else distance.legs = clamp((progress-.14)/.32) + clamp((progress-.58)/.33);
+    else distance.legs = leg((progress-.14)/.32) + leg((progress-.58)/.33);
 
     // A small, time-based lag filters touch jitter without changing the
     // page's native scroll position. Snap on first paint and anchor jumps.

@@ -61,6 +61,29 @@
   const close = dialog.querySelector('.close');
   const capture = gallery.querySelector('.capture');
 
+  // Keep the gallery usable on mobile browsers predating native dialogs.
+  let returnFocus;
+  function closeGallery() {
+    if (dialog.showModal) dialog.close();
+    else {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+      if (returnFocus) returnFocus.focus({ preventScroll: true });
+    }
+  }
+  if (!dialog.showModal) {
+    dialog.classList.add('basic-dialog');
+    dialog.setAttribute('role', 'dialog');
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && dialog.hasAttribute('open')) closeGallery();
+    });
+  }
+
+  function fill(container, ...items) {
+    container.textContent = '';
+    container.append(...items);
+  }
+
   function element(tag, text) {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -91,7 +114,7 @@
   }
 
   function setStack(list, project) {
-    list.replaceChildren(...project.stack.map(skill => element('li', skill)));
+    fill(list, ...project.stack.map(skill => element('li', skill)));
     list.hidden = !project.stack.length;
   }
 
@@ -103,13 +126,13 @@
     gallery.hidden = showStudy;
     study.hidden = !showStudy;
     const links = dialog.querySelector('.dialog-links');
-    links.replaceChildren(...Array.from(card.querySelectorAll('.links a'), link => link.cloneNode(true)));
+    fill(links, ...Array.from(card.querySelectorAll('.links a'), link => link.cloneNode(true)));
 
     if (showStudy) {
       const { intro, sections } = project.caseStudy;
       setStack(study.querySelector('.tags'), project);
       study.querySelector('.case-intro').textContent = intro;
-      study.querySelector('.case-sections').replaceChildren(...sections.map(({ title, text }, index) => {
+      fill(study.querySelector('.case-sections'), ...sections.map(({ title, text }, index) => {
         const section = document.createElement('div');
         section.append(element('span', String(index + 1).padStart(2, '0')), element('h4', title), element('p', text));
         return section;
@@ -132,7 +155,7 @@
         };
         image.addEventListener('error', () => zoom.replaceWith(...zoom.childNodes));
         zoom.append(image);
-        capture.replaceChildren(zoom);
+        fill(capture, zoom);
         capture.scrollTo(0, 0);
       };
       sizes.children[0].onclick = () => showSize(false);
@@ -147,23 +170,27 @@
       change.onclick = () => showDetails(project, card, !showStudy);
       links.append(change);
     }
-    if (!dialog.open) {
-      dialog.showModal();
+    if (!dialog.hasAttribute('open')) {
+      if (dialog.showModal) dialog.showModal();
+      else {
+        returnFocus = document.activeElement;
+        dialog.setAttribute('open', '');
+      }
       document.dispatchEvent(new Event('projectdialog'));
     }
     dialog.scrollTop = 0;
     close.focus({ preventScroll: true });
   }
 
-  close.addEventListener('click', () => dialog.close());
+  close.addEventListener('click', closeGallery);
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+        event.clientY < rect.top || event.clientY > rect.bottom) closeGallery();
   });
   dialog.addEventListener('close', () => {
-    capture.replaceChildren();
+    capture.textContent = '';
     document.dispatchEvent(new Event('projectdialog'));
   });
 
@@ -209,7 +236,9 @@
         if (holder.dispatchEvent(zoom)) open();
       });
     }
-    holder.querySelector('img').src = 'assets/' + model + '.webp';
+    const small = document.documentElement.dataset.effects === 'lite' ||
+      matchMedia('(max-width: 740px), (pointer: coarse)').matches;
+    holder.querySelector('img').src = 'assets/' + model + (small ? '-lite' : '') + '.webp';
     holder.querySelectorAll('.scene-toggle span').forEach((span, i) => {
       const [icon, label] = actions[model][i];
       span.querySelector('use').setAttribute('href', '#' + icon);

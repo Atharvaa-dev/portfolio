@@ -12,14 +12,15 @@ let scrolling = false;
 let lastDraw = -1;
 const waiting = new Set();
 
-export function start() {
-  const renderer = createGraphics(compact.matches || economy, economy, contextLost);
+export function start(useLite) {
+  let renderer;
+  const renderFrame = (...args) => renderer?.(...args);
   const models = new Map();
   const onScreen = new Set();
   const dialog = document.querySelector('.project-dialog');
   function syncVisibility() {
     for (const holder of onScreen) {
-      if (dialog.open || document.hidden) models.get(holder)?.activate(false);
+      if (!renderer || dialog.open || document.hidden) models.get(holder)?.activate(false);
       else activate(holder);
     }
   }
@@ -29,7 +30,7 @@ export function start() {
   // the browser has time so a quick jump past Projects does no model work.
   let pending = false;
   function prepareProject() {
-    if (pending || scrolling || document.hidden || dialog.open) return;
+    if (!renderer || pending || scrolling || document.hidden || dialog.open) return;
     const holder = [...onScreen].find(el => !models.has(el) && !el.hidden && el.dataset.model !== 'developer');
     if (!holder) return;
     pending = true;
@@ -48,10 +49,10 @@ export function start() {
     else mount(holder);
   }
   function mount(holder) {
-    if (dialog.open || document.hidden || holder.hidden) return;
+    if (!renderer || dialog.open || document.hidden || holder.hidden) return;
     if (!models.has(holder)) {
       try {
-        models.set(holder, setup(holder, renderer));
+        models.set(holder, setup(holder, renderFrame, useLite));
       } catch {
         observer.unobserve(holder.querySelector('img'));
         onScreen.delete(holder);
@@ -62,7 +63,7 @@ export function start() {
   }
   const observer = new IntersectionObserver(entries => {
     for (const { target: poster, intersectionRatio } of entries) {
-      const target = poster.parentElement;
+      const target = poster.closest('[data-model]');
       if (intersectionRatio >= .06) {
         onScreen.add(target);
         if (!scrolling || models.has(target)) activate(target);
@@ -73,7 +74,7 @@ export function start() {
     }
   }, { rootMargin: '-56px 0px 0px', threshold: .06 });
   // Posters occupy the exact scene bounds, excluding the row of buttons.
-  for (const poster of document.querySelectorAll('[data-model] > img')) observer.observe(poster);
+  for (const poster of document.querySelectorAll('[data-model] img')) observer.observe(poster);
 
   let scheduled = false;
   let settle;
@@ -86,7 +87,7 @@ export function start() {
     }
   }
   function onScroll() {
-    if (motion.matches) return;
+    if (!renderer || motion.matches) return;
     if (compact.matches || economy) {
       // Leave the last rendered frame in place during a swipe.
       // New scenes keep their posters until scrolling ends.
@@ -108,21 +109,29 @@ export function start() {
     clearTimeout(settle);
     if (scrolling) resume();
   });
-  if (document.querySelector('.toolbar').classList.contains('scrolling')) onScroll();
-  function contextLost() {
+  function setLive(enabled) {
+    if (enabled) {
+      renderer ??= createGraphics(compact.matches || economy, economy, useLite);
+      if (document.querySelector('.toolbar').classList.contains('scrolling')) onScroll();
+      syncVisibility();
+      return;
+    }
     clearTimeout(settle);
-    onScreen.clear();
-    observer.disconnect();
+    scrolling = false;
     for (const [holder, update] of models) {
       update.activate(false);
       holder.classList.remove('ready');
       holder.dispatchEvent(new Event('poster'));
-      holder.querySelector('canvas')?.remove();
+      holder.querySelector('canvas').width = 0;
     }
+    renderer?.dispose();
+    renderer = null;
   }
+  setLive(true);
+  return setLive;
 }
 
-function setup(holder, renderer) {
+function setup(holder, renderer, useLite) {
   const name = holder.dataset.model;
   const hero = name === 'developer';
   const canvas = document.createElement('canvas');
@@ -132,7 +141,7 @@ function setup(holder, renderer) {
   const aspect = hero ? .8 : 756 / 1320;
   let previous = 0, nextFrame = 0;
   let slowFrames = 0, mobileRatio = economy ? 1.15 : 1.5, pendingWidth = 0;
-  let drawing = false, refresh = false, failed = false;
+  let drawing = false, refresh = false, stalls = 0;
   let visible = false, frame = 0, reset = 0;
   let dragging = null, greeting = 0, reaction = -Infinity;
   const animate = hero && createMotion();
@@ -147,7 +156,7 @@ function setup(holder, renderer) {
   const project = !hero && projectMotion(holder, pose, motion);
 
   function wanted() {
-    return visible && !failed && !scrolling && !document.hidden && !holder.hidden;
+    return visible && !scrolling && !document.hidden && !holder.hidden;
   }
 
   function requestFrame() {
@@ -226,9 +235,19 @@ function setup(holder, renderer) {
     drawing = true;
     refresh = false;
     try {
+      const started = performance.now();
       image = await renderer(name, [width, height, angle, pitch, pose, progress], wanted);
       if (!image || !wanted() || width !== pendingWidth || reduced !== motion.matches) return;
       if (refresh && !holder.classList.contains('ready')) return;
+      // An older GPU can report generous CPU and memory limits. Time actual
+      // draws after startup, ignoring idle intervals, swipes and hidden tabs.
+      if (!reduced && previous && holder.classList.contains('ready')) {
+        stalls = performance.now() - started > 110 ? stalls + 1 : Math.max(0, stalls - 1);
+        if (stalls >= 5) {
+          useLite();
+          return;
+        }
+      }
       // Leave the last good frame in place across resizes and late worker replies.
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -243,10 +262,7 @@ function setup(holder, renderer) {
       }
       if (project) project.afterDraw();
     } catch {
-      failed = true;
-      holder.classList.remove('ready');
-      holder.dispatchEvent(new Event('poster'));
-      canvas.remove();
+      if (wanted()) useLite();
     } finally {
       image?.close?.();
       drawing = false;
@@ -291,6 +307,7 @@ function setup(holder, renderer) {
   function activate(show) {
     waiting.delete(render);
     visible = show;
+    stalls = 0;
     if (!show && project) project.cancelVisit();
     if (!show || motion.matches) {
       if (hero) {
@@ -382,7 +399,7 @@ function setup(holder, renderer) {
       if (event?.type === 'pointerenter') hovering = event.pointerType !== 'touch';
       if (event?.type === 'pointerleave') hovering = false;
       if (motion.matches || dragging || greeting) return;
-      const looking = hovering || projects.matches(':focus-visible');
+      const looking = hovering || projects.matches(CSS.supports('selector(:focus-visible)') ? ':focus-visible' : ':focus');
       if (looking) {
         if (target.screen) screenButton.click();
         restore();

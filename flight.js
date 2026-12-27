@@ -1,8 +1,9 @@
 // A single rider travels between measured spots in the layout. The 3D frames
 // come from rider.js. During flight only compositor transforms need to change.
-(() => {
+Promise.resolve(window.motionReady).then(() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const root = document.documentElement;
+  let lite = root.dataset.effects === 'lite';
   const find = selector => document.querySelector(selector);
   const art = find('.art');
   const roadmap = createRoadmap(request, reduced);
@@ -86,7 +87,7 @@
   }
 
   function request() {
-    if (ready && !reduced.matches && !frame) frame = requestAnimationFrame(move);
+    if (ready && !reduced.matches && !frame && !document.hidden) frame = requestAnimationFrame(move);
   }
   function invalidate() {
     dirty = true;
@@ -100,8 +101,8 @@
   }
   function light(index) {
     if (index === lastSkill) return;
-    skills[lastSkill]?.classList.remove('lit');
-    skills[index]?.classList.add('lit');
+    if (skills[lastSkill]) skills[lastSkill].classList.remove('lit');
+    if (skills[index]) skills[index].classList.add('lit');
     lastSkill = index;
   }
 
@@ -169,7 +170,12 @@
 
   function move(now) {
     frame = 0;
-    if (reduced.matches || !ready) return;
+    if (reduced.matches || !ready || document.hidden) return;
+    // Keep native scrolling at display speed. Limit just the rider's updates.
+    if (lite && !dirty && now - last < 31) {
+      request();
+      return;
+    }
     if (dirty) measure();
     const y = Math.max(0,scrollY);
     const dt = Math.max(1, Math.min(48, now-last));
@@ -237,7 +243,7 @@
       drawStillRoute();
       return;
     }
-    if (!image.src) image.src = 'assets/rider.webp';
+    if (!image.src) image.src = lite ? 'assets/rider-lite.webp' : 'assets/rider.webp';
     invalidate();
   }
 
@@ -250,7 +256,7 @@
   pilot.addEventListener('click', greet);
   cards.forEach((card,index) => {
     card.addEventListener('previewchange', () => {
-      if (celebration?.index === index) celebration = null;
+      if (celebration && celebration.index === index) celebration = null;
       invalidate();
     });
     card.querySelector('[data-action]').addEventListener('click', () => {
@@ -269,12 +275,28 @@
     request();
   });
   window.addEventListener('scroll', request, {passive:true});
-  window.addEventListener('resize', invalidate);
-  reduced.addEventListener('change', preference);
+  // Phone address bars can resize the viewport repeatedly during one swipe.
+  let width = innerWidth, settle;
+  window.addEventListener('resize', () => {
+    clearTimeout(settle);
+    if (width !== innerWidth) {
+      width = innerWidth;
+      invalidate();
+    } else settle = setTimeout(invalidate, 150);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) invalidate();
+  });
+  document.addEventListener('effectschange', () => {
+    lite = root.dataset.effects === 'lite';
+    invalidate();
+  });
+  if (reduced.addEventListener) reduced.addEventListener('change', preference);
+  else reduced.addListener(preference);
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(invalidate);
     document.querySelectorAll('header, main > section').forEach(el => observer.observe(el));
   }
   document.fonts.ready.then(invalidate);
   preference();
-})();
+});

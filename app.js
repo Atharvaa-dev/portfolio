@@ -37,7 +37,9 @@ document.addEventListener('keydown', event => {
 document.addEventListener('focusin', event => {
   if (!nav.contains(event.target) && !menu.contains(event.target)) setMenu(false);
 });
-window.matchMedia('(max-width: 740px)').addEventListener('change', () => setMenu(false));
+const phoneLayout = matchMedia('(max-width: 740px)');
+if (phoneLayout.addEventListener) phoneLayout.addEventListener('change', () => setMenu(false));
+else phoneLayout.addListener(() => setMenu(false));
 
 const navLinks = document.querySelectorAll('nav a, .talk');
 let current;
@@ -80,13 +82,13 @@ function markSection() {
   }
   positionMarker();
 }
-// Keep a lightweight translucent surface under the nav during a touch scroll.
+// Lite mode keeps a solid header instead of sampling the background on every swipe.
 const touchLayout = matchMedia('(pointer: coarse), (max-width: 740px)');
 const toolbar = document.querySelector('.toolbar');
 let glassTimer;
 window.addEventListener('scroll', () => {
   markSection();
-  if (!touchLayout.matches) return;
+  if (!touchLayout.matches || root.dataset.effects === 'lite') return;
   toolbar.classList.add('scrolling');
   clearTimeout(glassTimer);
   glassTimer = setTimeout(() => toolbar.classList.remove('scrolling'), 150);
@@ -133,7 +135,11 @@ for (const button of document.querySelectorAll('[data-action]')) {
   function updatePoster() {
     const screen = hero && holder.parentElement.classList.contains('screen-open');
     const variant = screen ? '-screen' : holder.classList.contains('active') ? '-active' : '';
-    poster.src = 'assets/' + model + variant + '.webp';
+    const path = 'assets/' + model + variant;
+    const source = holder.querySelector('source');
+    if (source) source.srcset = path + '-lite.webp';
+    const small = !source && (touchLayout.matches || root.dataset.effects === 'lite');
+    poster.src = path + (small ? '-lite' : '') + '.webp';
   }
   function setActive(active) {
     holder.classList.toggle('active', active);
@@ -148,7 +154,7 @@ for (const button of document.querySelectorAll('[data-action]')) {
     setActive(hero || !holder.classList.contains('active'));
     if (!hero) return;
     clearTimeout(timer);
-    if (holder.classList.contains('ready') || poster.complete) endWaveAfterDelay();
+    if (holder.classList.contains('ready') || poster.complete || !poster.decode) endWaveAfterDelay();
     else {
       // On a slow connection the alternate still can take longer to load than a wave.
       poster.decode().catch(() => {}).then(() => {
@@ -164,18 +170,48 @@ for (const button of document.querySelectorAll('[data-action]')) {
   button.classList.add('enabled');
 }
 
-// The page and all links work before Three.js is downloaded, including on file://.
-if (location.protocol !== 'file:' && 'IntersectionObserver' in window && 'WebGL2RenderingContext' in window) {
+// One controller survives repeated changes. Turning Live 3D off stops the
+// renderer without refreshing the page or losing a drafted message.
+if (canAnimate) {
+  const effects = document.querySelector('.effects');
+  let controller, loading;
+  const isLive = () => root.dataset.effects === 'live';
+  function updateSwitch() {
+    effects.setAttribute('aria-checked', String(isLive()));
+    effects.title = isLive() ? 'Turn off live rotation and idle animations for smoother scrolling' :
+      'Enable live animation and drag to rotate the models';
+  }
+  function changeMode(enabled, automatic = false) {
+    root.dataset.effects = enabled ? 'live' : 'lite';
+    try {
+      if (automatic) sessionStorage.setItem('effects', 'lite');
+      else {
+        sessionStorage.removeItem('effects');
+        localStorage.setItem('effects', root.dataset.effects);
+      }
+    } catch {}
+    updateSwitch();
+    if (controller) controller(enabled);
+    else if (enabled) watchScenes();
+    else scenes.disconnect();
+    document.dispatchEvent(new Event('effectschange'));
+  }
+  effects.hidden = false;
+  updateSwitch();
+  effects.addEventListener('click', () => changeMode(!isLive()));
+
   // A link straight to About, Skills, Roadmap or Contact should not pay
   // the cost of a WebGL context until a scene approaches the viewport.
   const scenes = new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
     scenes.disconnect();
-    import('./interaction.js').then(({ start }) => start()).catch(() => {
-      // Keep the still renders when a browser blocks WebGL or module loading.
-    });
+    if (!isLive() || loading || controller) return;
+    loading = Promise.resolve(window.motionReady).then(() => import('./interaction.js')).then(module => {
+      if (module && isLive()) controller = module.start(() => changeMode(false, true));
+    }).catch(() => changeMode(false, true)).finally(() => { loading = null; });
   }, { rootMargin: '120px 0px' });
   function watchScenes() {
+    if (!isLive()) return;
     for (const scene of document.querySelectorAll('[data-model]')) scenes.observe(scene);
   }
   if (location.hash) window.addEventListener('pageshow', watchScenes, { once: true });

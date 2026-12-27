@@ -327,6 +327,7 @@ strong { font-weight: 700; color: var(--ink) }
   z-index: -1;
 }
 .model { position: relative; display: block }
+.model picture { display: block }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
 .model:not(.ready) canvas { visibility: hidden }
@@ -371,7 +372,7 @@ strong { font-weight: 700; color: var(--ink) }
 .hint svg { position: absolute; width: 3.2em; height: 2em; bottom: 1.15em; right: 0; transform: scaleY(-1) rotate(38deg) }
 .ready ~ .hint { opacity: 1 }
 .used ~ .hint { opacity: 0 }
-.screen-view {
+.screen-view, .effects {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -390,7 +391,35 @@ strong { font-weight: 700; color: var(--ink) }
   padding: 0 1.04em;
   transition: background .2s, color .2s;
 }
-.screen-view[hidden] { display: none }
+.screen-view[hidden], .effects[hidden] { display: none }
+.effects {
+  left: auto;
+  right: 0;
+  padding-inline: .9em;
+  box-shadow: none;
+}
+.effects span {
+  display: flex;
+  width: 2.15em;
+  height: 1.25em;
+  padding: .18em;
+  border-radius: 1em;
+  background: var(--body);
+}
+.effects span::before {
+  content: "";
+  width: .89em;
+  height: .89em;
+  background: var(--card);
+  border-radius: 50%;
+  transition: transform .18s;
+}
+.effects[aria-checked="true"] span { background: var(--hover) }
+.effects[aria-checked="true"] span::before { transform: translateX(.9em) }
+.effects:not([hidden]) ~ .hint { bottom: 16%; right: -1% }
+@media (max-width: 1099px) {
+  .effects:not([hidden]) ~ .hint { display: none }
+}
 .screen-view svg { color: var(--hover) }
 .screen-view[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
 .screen-view[aria-pressed="true"] svg { color: inherit }
@@ -408,6 +437,11 @@ strong { font-weight: 700; color: var(--ink) }
 }
 @media (max-width:740px) {
   .screen-view { bottom: -1.85rem; left: -1%; padding: 0 .85em; box-shadow: none }
+  .effects { bottom: -1.85rem; right: -1% }
+}
+@media (max-width: 340px) {
+  .screen-view, .effects { padding-inline: .65em; gap: .35em; font-size: .76rem }
+  .screen-view svg { display: none }
 }
 
 /* Work, story and contact */
@@ -624,6 +658,18 @@ html:has(.project-dialog[open]) { overflow: hidden }
   overscroll-behavior: contain;
 }
 .project-dialog::backdrop { background: #110f20a8; backdrop-filter: blur(5px) }
+.basic-dialog:not([open]) { display: none }
+.basic-dialog[open] {
+  display: block;
+  position: fixed;
+  z-index: 10;
+  left: 3%;
+  top: 5%;
+  margin: 0;
+  width: 94%;
+  overflow: auto;
+  box-shadow: 0 0 0 100vmax #110f20a8;
+}
 .dialog-bar {
   position: sticky;
   top: 0;
@@ -1563,6 +1609,19 @@ footer.wrap {
   pointer-events: none;
 }
 .rider:focus-visible { border-radius: 42%; outline-width: 9px }
+/* Preserve the journey and milestone feedback without continuous effects. */
+[data-effects="lite"] .toolbar, [data-effects="lite"] .project-dialog::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-effects="lite"] .toolbar { background: var(--card) }
+[data-effects="lite"] :is(.intro, .art, .spark, .skill-card.lit .tech-icon, .rider.thrust .plume i),
+[data-effects="lite"] .phases .active .beacon::after { animation: none }
+[data-effects="lite"] .beacon::before { box-shadow: none }
+[data-effects="lite"] .project { will-change: auto }
+[data-effects="lite"] .rider { width: 136px; height: 136px; margin: -68px 0 0 -68px }
+[data-effects="lite"] .rider img { will-change: auto }
+[data-effects="lite"] .portrait-inner { transition: none }
 @media (max-width: 360px) {
   .actions { gap: .5rem }
   .actions .button { padding-inline: .76rem; gap: .4rem; font-size: .847rem }
@@ -1602,4 +1661,24 @@ footer.wrap {
   .gallery { padding-block: .65rem }
   .gallery .switcher { margin-bottom: .65rem }
   .capture { --frame: max(9rem, 90dvh - 10rem) }
+}
+/* Older mobile browsers cannot resolve container units in custom properties. */
+@supports not (width: 1cqw) {
+  .project { --controls: 3.8rem; --edge: .5rem }
+  .project-body { padding: 1rem .5rem }
+  .project-notes { grid-template-columns: 1fr; gap: .35rem }
+  .project-notes dd { margin-bottom: .5rem }
+  .preview-switch, .scene-toggle, .expand, .campus-visit { font-size: .8rem }
+  .fields { grid-template-columns: 1fr }
+  .stamp { width: 4rem }
+  .toolbar { background: var(--card) }
+  @media (max-width: 440px) {
+    .project { --controls: 7.3rem }
+    .preview-switch { bottom: 3.8rem }
+    .preview-switch, .scene-toggle, .expand { left: .5rem; right: .5rem; justify-content: center }
+    .preview-switch button { flex: 1 }
+  }
+}
+@supports not (height: 1dvh) {
+  .capture { --frame: 55vh }
 }

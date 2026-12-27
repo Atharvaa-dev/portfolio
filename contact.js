@@ -34,7 +34,7 @@
     copyTimeout = setTimeout(() => {
       feedback.textContent = '';
       copy.classList.remove('copied');
-      copy.querySelector('svg').replaceChildren(...copyIcon.cloneNode(true).childNodes);
+      copy.querySelector('svg').replaceWith(copyIcon.cloneNode(true));
     }, 2400);
   });
 

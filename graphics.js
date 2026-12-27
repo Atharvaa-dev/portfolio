@@ -52,7 +52,7 @@ export function createGraphics(useWorker, economy, onLoss) {
     const renderer = createRenderer(economy);
     renderer.domElement.addEventListener('webglcontextlost', onLoss);
     const scenes = new Map();
-    return async (name, args, wanted) => {
+    const draw = async (name, args, wanted) => {
       if (!scenes.has(name)) {
         await paint();
         if (!wanted()) return null;
@@ -69,10 +69,17 @@ export function createGraphics(useWorker, economy, onLoss) {
       }
       return wanted() ? scene.model.render(...args) : null;
     };
+    draw.dispose = () => {
+      renderer.domElement.removeEventListener('webglcontextlost', onLoss);
+      scenes.clear();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    };
+    return draw;
   }
 
-  let started = false;
-  return async (name, args, wanted) => {
+  let started = false, disposed = false;
+  const render = async (name, args, wanted) => {
     if (!started) {
       started = true;
       connect();
@@ -90,13 +97,20 @@ export function createGraphics(useWorker, economy, onLoss) {
       });
       if (image) return image;
     }
-    if (!wanted()) return null;
+    if (disposed || !wanted()) return null;
     if (!local) {
       const [modules] = await Promise.all([import('./models.js'), initialDelay]);
       await paint();
-      if (!wanted()) return null;
+      if (disposed || !wanted()) return null;
       local ??= inPage(modules);
     }
     return local(name, args, wanted);
   };
+  render.dispose = () => {
+    disposed = true;
+    stopWorker();
+    local?.dispose();
+    local = null;
+  };
+  return render;
 }

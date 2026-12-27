@@ -61,7 +61,7 @@ export function projectMotion(holder, pose, motion) {
       } else {
         pose.time = 0;
       }
-      pose.gate = !sequence || reduced ? 1 : intro.gate;
+      pose.gate = reduced ? 1 : sequence ? intro.gate : ease(Math.min(1, elapsed/1.44));
       if (open) {
         approach = reduced ? 1 : Math.min(1, approach + dt/.79);
         pose.visit = ease(approach);

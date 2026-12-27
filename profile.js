@@ -32,6 +32,7 @@
   const header = document.querySelector('header');
   const allowTilt = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
   const inline = matchMedia('(max-width: 740px), (pointer: coarse)');
+  const focusSelector = CSS.supports('selector(:focus-visible)') ? ':focus-visible' : ':focus';
   let current = null;
 
   // Keep the explanation next to the badge, clear of the floating nav and the
@@ -66,7 +67,7 @@
   }
 
   function show(button, pinned = false) {
-    if (current?.button === button) {
+    if (current && current.button === button) {
       if (pinned) current.pinned = true;
       return;
     }
@@ -83,20 +84,20 @@
   for (const button of skills.querySelectorAll('.skill')) {
     const item = button.closest('li');
     item.addEventListener('pointerenter', event => {
-      if (!inline.matches && event.pointerType === 'mouse' && !current?.pinned) show(button);
+      if (!inline.matches && event.pointerType === 'mouse' && !(current && current.pinned)) show(button);
     });
     item.addEventListener('pointerleave', event => {
-      if (!inline.matches && event.pointerType === 'mouse' && current?.button === button && !current.pinned &&
-          !button.matches(':focus-visible')) dismiss();
+      if (!inline.matches && event.pointerType === 'mouse' && current && current.button === button && !current.pinned &&
+          !button.matches(focusSelector)) dismiss();
     });
     button.addEventListener('focus', () => {
-      if (button.matches(':focus-visible')) show(button);
+      if (button.matches(focusSelector)) show(button);
     });
     button.addEventListener('blur', () => {
-      if (current?.button === button && !inline.matches) dismiss();
+      if (current && current.button === button && !inline.matches) dismiss();
     });
     button.addEventListener('click', () => {
-      if (current?.button === button && current.pinned) {
+      if (current && current.button === button && current.pinned) {
         dismiss();
         return;
       }
@@ -119,7 +120,8 @@
     if (event.key === 'Escape') dismiss();
   });
   window.addEventListener('resize', positionTip);
-  inline.addEventListener('change', positionTip);
+  if (inline.addEventListener) inline.addEventListener('change', positionTip);
+  else inline.addListener(positionTip);
 
   // One scheduled update for the card under the mouse. Touch gestures stay
   // native, and keyboard users get the same information without the tilt.
@@ -132,7 +134,7 @@
       card.style.removeProperty('--ry');
     }
     card.addEventListener('pointermove', event => {
-      if (event.pointerType !== 'mouse' || !allowTilt.matches) return;
+      if (event.pointerType !== 'mouse' || !allowTilt.matches || document.documentElement.dataset.effects === 'lite') return;
       x = event.clientX;
       y = event.clientY;
       if (frame) return;
@@ -145,6 +147,7 @@
       });
     }, { passive: true });
     card.addEventListener('pointerleave', reset);
-    allowTilt.addEventListener('change', reset);
+    if (allowTilt.addEventListener) allowTilt.addEventListener('change', reset);
+    else allowTilt.addListener(reset);
   }
 })();
