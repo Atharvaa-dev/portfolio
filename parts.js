@@ -1,6 +1,8 @@
 import * as T from './assets/vendor/three.js';
 
 const pi = Math.PI;
+// Pick geometry once at construction. Turning a phone must not rebuild its meshes.
+export const lightMeshes = matchMedia('(pointer: coarse), (max-width: 740px)').matches;
 
 export function part(parent, shape, material, x, y, z) {
   const obj = new T.Mesh(shape, typeof material === 'number'
@@ -11,21 +13,27 @@ export function part(parent, shape, material, x, y, z) {
 }
 
 export function box(parent, color, w, h, d, x, y, z, r = .04, detail = 2) {
+  if (lightMeshes) {
+    if (r < .012) r = 0;
+    detail = Math.min(detail, r <= .06 ? 1 : 2);
+  }
   const shape = r ? new T.RoundedBoxGeometry(w, h, d, detail, r) : new T.BoxGeometry(w, h, d);
   return part(parent, shape, color, x, y, z);
 }
 
 export function cylinder(parent, color, top, bottom, h, x, y, z, sides = 40) {
+  if (lightMeshes) sides = Math.min(sides, Math.max(top, bottom) < .2 ? 12 : 24);
   return part(parent, new T.CylinderGeometry(top, bottom, h, sides), color, x, y, z);
 }
 
 export function oval(parent, color, w, h, d, x, y, z) {
-  const o = part(parent, new T.SphereGeometry(1, 24, 16), color, x, y, z);
+  const segments = lightMeshes ? (Math.max(w,h,d) < .4 ? 12 : 18) : 24;
+  const o = part(parent, new T.SphereGeometry(1, segments, segments * 2/3), color, x, y, z);
   o.scale.set(w, h, d);
   return o;
 }
 
-function surface(w, h, paint) {
+export function surface(w, h, paint) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -48,7 +56,9 @@ const shade = surface(256, 256, ctx => {
 export function shadow(parent, x, z, w, d, opacity, y = 0) {
   const m = shade.clone();
   m.opacity = opacity;
-  part(parent, new T.PlaneGeometry(w, d), m, x, y, z).rotation.x = -pi / 2;
+  const plane = part(parent, new T.PlaneGeometry(w, d), m, x, y, z);
+  plane.rotation.x = -pi / 2;
+  return plane;
 }
 
 // Bake the static meshes inside each joint into one draw call.
@@ -60,7 +70,14 @@ export function batch(scene) {
   scene.traverse(obj => {
     if (!obj.isMesh || obj.userData.animated || !obj.material.isMeshStandardMaterial) return;
     const geo = obj.geometry;
-    if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i));
+    // All batched surfaces use vertex colors. Texture coordinates belong
+    // to the separate screen, keycap labels and contact shadows.
+    geo.deleteAttribute('uv');
+    if (!geo.index) {
+      const index = new Array(geo.attributes.position.count);
+      for (let i = 0; i < index.length; i++) index[i] = i;
+      geo.setIndex(index);
+    }
     geo.applyMatrix4(obj.matrixWorld);
     const colors = new Float32Array(geo.attributes.position.count * 3);
     const base = obj.material.color;

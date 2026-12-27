@@ -5,10 +5,10 @@
   const root = document.documentElement;
   const find = selector => document.querySelector(selector);
   const art = find('.art');
-  const track = find('.flight');
-  const phases = [...document.querySelectorAll('.phases li')];
+  const roadmap = createRoadmap(request, reduced);
   const cards = [...document.querySelectorAll('.project .model')];
-  const skills = [...document.querySelectorAll('.skills > div')];
+  const poseFor = card => card.dataset.model === 'editor' ? 7 : 6;
+  const skills = [...document.querySelectorAll('.skill-card')];
   const pilot = document.createElement('button');
   pilot.type = 'button';
   pilot.className = 'rider';
@@ -17,7 +17,14 @@
   const image = new Image();
   image.alt = '';
   image.draggable = false;
-  pilot.append(image);
+  const sprite = document.createElement('span');
+  sprite.className = 'rider-sprite';
+  sprite.append(image);
+  const plume = document.createElement('span');
+  plume.className = 'plume';
+  plume.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 4; i++) plume.append(document.createElement('i'));
+  pilot.append(sprite, plume);
   document.body.append(pilot);
 
   const mix = (a,b,t) => a + (b-a)*t;
@@ -29,20 +36,17 @@
     return { x: r.left + r.width/2, top: r.top + scrollY, y: r.top + scrollY + r.height/2,
       width: r.width, height: r.height, left: r.left, right: r.right };
   };
-  const path = track.querySelector('path');
-  const length = path.getTotalLength();
-  const samples = Array.from({length: 101}, (_,i) => path.getPointAtLength(i*length/100));
   let layout, frame = 0, last = 0, scroll = scrollY, bank = 0;
   let ready = false, dirty = true, here, from, to, departed = 0;
   let previousPose = -1, waveStart = -Infinity, boost = -Infinity, celebration = null;
-  let lastPhase = -1, lastSkill = -1, deskLevel = -1;
+  let lastSkill = -1, deskLevel = -1;
 
   function measure() {
     const phone = matchMedia('(max-width: 740px)').matches;
     const nav = find('header').offsetHeight;
     const start = rect(find('.wordmark')).right;
     const end = Math.min(rect(find('.tools')).left, phone ? Infinity : rect(find('nav')).left);
-    const dockSize = Math.max(0, Math.min(nav - 4, end - start - 8));
+    const dockSize = Math.max(0, Math.min(find('.toolbar').offsetHeight - 4, end - start - 8));
     const dock = spot('dock', start + dockSize/2 + 5, nav/2, dockSize, 11);
     const home = rect(art);
     const hero = rect(find('#home'));
@@ -56,31 +60,29 @@
     }
     const projects = byTitle('projects', '.section-head a', phone ? 126 : Math.min(160, hero.width*.156), 5);
     const about = byTitle('about', '.story', phone ? 128 : 162, 11);
-    if (!phone && matchMedia('(max-width: 900px)').matches) {
-      const heading = rect(find('#about h2'));
-      about.x = heading.x;
-      about.y = heading.top + heading.height - 64;
-      about.size = 116;
-    }
+    const compactSkills = matchMedia('(max-width: 1024px)').matches;
     const table = rect(find('.skills'));
     const title = rect(find('#skills h2'));
     const side = table.left - hero.left;
-    const stack = phone ? byTitle('skills', null, 128, 8)
-      : spot('skills', hero.left + side*.45, title.y + 158, Math.min(210, side*.62), 8);
+    const stack = compactSkills ? byTitle('skills', '.skills-lead p', 128, 8)
+      : spot('skills', hero.left + side*.43, title.y + 208, Math.min(191, side*.61), 8);
     const links = rect(find('#contact .links'));
+    const contactWidth = rect(find('#contact form')).left - hero.left;
     const contact = phone ? byTitle('contact', null, 118, 9)
-      : spot('contact', hero.left + side*.435, links.y + 105, Math.min(161, side*.53), 9);
+      : spot('contact', hero.left + contactWidth*.435, links.y + 105, Math.min(161, contactWidth*.53), 9);
     if (phone) contact.y -= 10;
-    const sceneSpots = cards.map((el,i) => {
-      const r = rect(el);
+    const sceneSpots = cards.map(el => {
+      const r = rect(el.parentElement);
+      const model = el.dataset.model;
       const size = Math.min(113, r.width*.215);
-      return spot(i ? 'editor' : 'campus', i ? r.left + size*.57 : r.right - size*.58,
+      return spot(model, model === 'editor' ? r.left + size*.57 : r.right - size*.58,
         r.top + size*.63, size);
     });
-    layout = {phone, nav, home, dock, end, projects, about, table, stack, contact,
+    layout = {phone, compactSkills, nav, home, dock, end, projects, about, table, stack, contact,
       base: parseFloat(getComputedStyle(pilot).width),
-      side, roadmap: rect(track), cards: sceneSpots, rows: skills.map(el=>rect(el).y),
+      side, cards: sceneSpots, rows: skills.map(el=>rect(el).y),
       max: root.scrollHeight - innerHeight};
+    roadmap.measure(phone, nav, layout.max);
     dirty = false;
   }
 
@@ -89,7 +91,8 @@
   }
   function invalidate() {
     dirty = true;
-    request();
+    if (reduced.matches) drawStillRoute();
+    else request();
   }
   function greet() {
     waveStart = performance.now();
@@ -104,8 +107,8 @@
   }
 
   function destination(y, now) {
-    const { phone, nav, home, dock, end, projects, about, table, stack, contact,
-      side, roadmap, rows, max } = layout;
+    const { phone, compactSkills, nav, home, dock, end, projects, about, table, stack, contact,
+      side, rows, max } = layout;
     const h = innerHeight;
     const focus = nav + (h-nav)*.42;
     const level = smooth((y + nav + home.height*.42 - home.y) / (home.height*.66));
@@ -117,13 +120,7 @@
     let row = -1;
     const visible = p => p.y-y > nav + p.size*.42 && p.y-y < focus + p.size*.48;
     const place = p => ({ ...p, y: p.y-y });
-    const trackY = roadmap.y-y;
-    const route = unit((h*.83-trackY) / (h*.66));
-    const phase = Math.min(2, Math.floor(route*3));
-    if (lastPhase !== phase) {
-      phases.forEach((el,i)=>el.classList.toggle('active',i===phase));
-      lastPhase = phase;
-    }
+    const flight = roadmap.sample(y, now);
 
     if (level < 1) {
       light(-1);
@@ -137,17 +134,17 @@
     }
     for (let i=0; i<cards.length; i++) {
       const landing = layout.cards[i];
-      if (visible(landing) && dest.key === 'dock') {
+      if (!cards[i].hidden && visible(landing) && dest.key === 'dock') {
         const lit = cards[i].classList.contains('active');
-        dest = {...place(landing), pose: lit ? i ? 7 : 6 : 0};
+        dest = {...place(landing), pose: lit ? poseFor(cards[i]) : 0};
       }
     }
     if (visible(about)) dest = place(about);
-    if (dest.key !== 'about' && (phone ? visible(stack) :
+    if (dest.key !== 'about' && (compactSkills ? visible(stack) :
         table.top-y < focus && table.top+table.height-y > nav+stack.size)) {
       const t = unit((focus+y-table.top)/table.height);
       const dy = Math.max(stack.y, Math.min(table.top+table.height-stack.size*.44, y+focus));
-      dest = phone ? place(stack) : { ...stack, x: stack.x + side*.165*Math.sin(t*Math.PI), y: dy-y };
+      dest = compactSkills ? place(stack) : { ...stack, x: stack.x + side*.165*Math.sin(t*Math.PI), y: dy-y };
     }
     if (table.top-y < focus && table.top + table.height-y > nav + 30) {
       row = rows.reduce((best, v, i) => Math.abs(v-y-focus) < Math.abs(rows[best]-y-focus) ? i : best, 0);
@@ -155,14 +152,7 @@
     }
     light(row);
 
-    if (trackY < h*.76 && trackY > nav + roadmap.height*.49 && stack.y-y < nav) {
-      const size = Math.min(roadmap.height*.95, roadmap.width*.31);
-      const x = mix(size*.6, roadmap.width - size*.6, route);
-      const p = x/roadmap.width*100;
-      const i = Math.floor(p);
-      const curve = mix(samples[i].y,samples[i+1].y,p-i)/115;
-      dest = spot('roadmap', roadmap.left+x, roadmap.top-y+curve*roadmap.height-size*.14, size);
-    }
+    if (flight) dest = flight;
     if (y >= max-3 || (dest.key !== 'roadmap' &&
         (contact.y-y <= Math.max(focus,h*.57) || y >= max-130))) {
       if (contact.y-y > nav + contact.size*.44 && contact.y-y < h-contact.size*.38) {
@@ -208,7 +198,8 @@
     here = {x, y:top, size};
     const speed = Math.min(1, Math.max(-1,distance / (dt*1.35)));
     bank += (speed - bank)*(1 - Math.exp(-dt/85));
-    const angle = bank*11 + arc*12 + hop*9;
+    const angle = (target.pitch || 0) + bank*(to === 'roadmap' ? 3 : 11) + arc*12 + hop*9;
+    pilot.classList.toggle('thrust', !!target.thrust && t > .6);
     const wobble = hop*size*(docked ? .08 : .137);
     const faceRight = to === 'roadmap' || to === 'editor' || to === 'skills' && !layout.phone;
     const greeting = now - waveStart;
@@ -223,7 +214,7 @@
     pilot.style.transform = 'translate3d(' + x + 'px,' + (top-wobble) + 'px,0) rotate(' +
       (faceRight ? -angle : angle) + 'deg) scale(' + (faceRight ? -1 : 1)*scale + ',' + scale + ')';
     if (pose !== previousPose) {
-      image.style.transform = 'translate3d(' + (-25*(pose%4)) + '%, ' + (-100/3*Math.floor(pose/4)) + '%, 0)';
+      image.style.transform = 'translate3d(' + (-25*(pose%4)) + '%, ' + (-25*Math.floor(pose/4)) + '%, 0)';
       previousPose = pose;
     }
     last = now;
@@ -231,6 +222,9 @@
     if (t < 1 || Math.abs(bank) > .012 || greeting < 1450 || elapsed < 700) request();
   }
 
+  function drawStillRoute() {
+    roadmap.measure(matchMedia('(max-width: 740px)').matches, find('header').offsetHeight, root.scrollHeight - innerHeight);
+  }
   function preference() {
     root.classList.toggle('travelling', ready && !reduced.matches);
     if (reduced.matches) {
@@ -239,8 +233,9 @@
       pilot.hidden = true;
       here = to = null;
       light(-1);
-      phases.forEach(el=>el.classList.remove('active'));
-      lastPhase = -1;
+      pilot.classList.remove('thrust');
+      roadmap.reset();
+      drawStillRoute();
       return;
     }
     if (!image.src) image.src = 'assets/rider.webp';
@@ -252,15 +247,22 @@
     preference();
   });
   pilot.addEventListener('click', greet);
-  cards.forEach((card,index) => card.querySelector('button').addEventListener('click', () => {
-    if (reduced.matches) return;
-    const active = card.classList.contains('active');
-    boost = performance.now();
-    celebration = { index, pose: active ? 6 + index : 5, until: boost + 1870 };
-    setTimeout(request, 1900);
-    request();
-  }));
+  cards.forEach((card,index) => {
+    card.addEventListener('previewchange', () => {
+      if (celebration?.index === index) celebration = null;
+      invalidate();
+    });
+    card.querySelector('[data-action]').addEventListener('click', () => {
+      if (reduced.matches) return;
+      const active = card.classList.contains('active');
+      boost = performance.now();
+      celebration = { index, pose: active ? poseFor(card) : 5, until: boost + 1870 };
+      setTimeout(request, 1900);
+      request();
+    });
+  });
   find('.copy').addEventListener('click', greet);
+  find('form').addEventListener('messagesent', greet);
   find('form').addEventListener('focusin', () => {
     boost = performance.now();
     request();

@@ -1,21 +1,57 @@
 import { createRenderer, makeModel } from './models.js';
+import { projectMotion } from './project-motion.js';
+import { createMotion } from './hero-motion.js';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-width: 740px), (pointer: coarse)');
 const clamp = (value, limit) => Math.min(limit, Math.max(-limit, value));
 
 let scrolling = false;
+let lastDraw = -1;
+const waiting = new Set();
 
 export function start() {
   const renderer = createRenderer();
   const models = new Map();
   const onScreen = new Set();
+  const dialog = document.querySelector('.project-dialog');
+  function syncVisibility() {
+    for (const holder of onScreen) {
+      if (dialog.open || document.hidden) models.get(holder)?.activate(false);
+      else activate(holder);
+    }
+  }
+  document.addEventListener('projectdialog', syncVisibility);
+  document.addEventListener('visibilitychange', syncVisibility);
+  // Build at most one new project between paints. Recheck visibility when
+  // the browser has time so a quick jump past Projects does no model work.
+  let pending = false;
+  function prepareProject() {
+    if (pending || scrolling || document.hidden || dialog.open) return;
+    const holder = [...onScreen].find(el => !models.has(el) && !el.hidden && el.dataset.model !== 'developer');
+    if (!holder) return;
+    pending = true;
+    function prepare() {
+      if (!scrolling && onScreen.has(holder)) mount(holder);
+      requestAnimationFrame(() => {
+        pending = false;
+        prepareProject();
+      });
+    }
+    if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 170 });
+    else requestAnimationFrame(prepare);
+  }
   function activate(holder) {
+    if (!models.has(holder) && holder.dataset.model !== 'developer') prepareProject();
+    else mount(holder);
+  }
+  function mount(holder) {
+    if (dialog.open || document.hidden || holder.hidden) return;
     if (!models.has(holder)) {
       try {
         models.set(holder, setup(holder, renderer));
       } catch {
-        observer.unobserve(holder);
+        observer.unobserve(holder.querySelector('img'));
         onScreen.delete(holder);
         return;
       }
@@ -23,8 +59,9 @@ export function start() {
     models.get(holder).activate(true);
   }
   const observer = new IntersectionObserver(entries => {
-    for (const { target, isIntersecting } of entries) {
-      if (isIntersecting) {
+    for (const { target: poster, intersectionRatio } of entries) {
+      const target = poster.parentElement;
+      if (intersectionRatio >= .06) {
         onScreen.add(target);
         if (!scrolling || models.has(target)) activate(target);
       } else {
@@ -32,8 +69,9 @@ export function start() {
         models.get(target)?.activate(false);
       }
     }
-  });
-  for (const holder of document.querySelectorAll('[data-model]')) observer.observe(holder);
+  }, { rootMargin: '-56px 0px 0px', threshold: .06 });
+  // Posters occupy the exact scene bounds, excluding the row of buttons.
+  for (const poster of document.querySelectorAll('[data-model] > img')) observer.observe(poster);
 
   let scheduled = false;
   let settle;
@@ -46,6 +84,7 @@ export function start() {
     }
   }
   function onScroll() {
+    if (motion.matches) return;
     if (compact.matches) {
       // Leave each last frame in place during a swipe, including a running sketch.
       // New scenes keep their posters until scrolling ends.
@@ -54,7 +93,7 @@ export function start() {
       settle = setTimeout(resume, 145);
       return;
     }
-    if (scheduled || motion.matches) return;
+    if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
@@ -63,6 +102,10 @@ export function start() {
   }
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
+  motion.addEventListener('change', () => {
+    clearTimeout(settle);
+    if (scrolling) resume();
+  });
   renderer.domElement.addEventListener('webglcontextlost', () => {
     clearTimeout(settle);
     onScreen.clear();
@@ -83,64 +126,107 @@ function setup(holder, renderer) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const aspect = hero ? .8 : 756 / 1320;
-  let previous = 0;
-  let visible = false, frame = 0, idle = 0, reset = 0;
-  let dragging = null, greeting = 0, typing = 0;
+  let previous = 0, nextFrame = 0;
+  let slowFrames = 0, mobileRatio = 1.5, pendingWidth = 0;
+  let visible = false, frame = 0, reset = 0;
+  let dragging = null, greeting = 0, reaction = -Infinity;
+  const animate = hero && createMotion();
+  const screenButton = hero && holder.parentElement.querySelector('.screen-view');
   const pose = { x: 0, y: 0, action: 0, yaw: 0, pitch: 0, progress: 0 };
+  if (hero) {
+    pose.point = 0;
+    pose.screen = Number(holder.parentElement.classList.contains('screen-open'));
+    pose.night = Number(document.documentElement.dataset.theme === 'dark');
+  }
   const target = { ...pose };
+  const project = !hero && projectMotion(holder, pose, motion);
 
   function requestFrame() {
-    if (!frame && visible) frame = requestAnimationFrame(render);
+    if (!frame && visible && !scrolling && !document.hidden) frame = requestAnimationFrame(render);
   }
 
   function render(now) {
     frame = 0;
-    if (!visible || scrolling) return;
+    if (!visible || scrolling || document.hidden || holder.hidden) {
+      waiting.delete(render);
+      return;
+    }
     const reduced = motion.matches;
-    const dt = Math.max(1, Math.min(45, now - previous));
+    const elapsed = previous ? now - previous : 0;
+    if (!reduced) {
+      // Cap idle GPU work. Keep the full refresh rate for drags on desktop.
+      const acting = dragging || (project && (project.approaching || pose.action !== target.action)) ||
+        greeting || now-reaction < 1000 || pose.type > 0 ||
+        pose.stretch > 0 || pose.grip > 0 || pose.point !== target.point ||
+        pose.screen !== target.screen || pose.yaw !== target.yaw || pose.x !== target.x || pose.y !== target.y;
+      const fps = compact.matches ? (acting ? 30 : 20) : (acting ? 60 : hero ? 30 : 24);
+      if (previous && now < nextFrame - 1.5) {
+        requestFrame();
+        return;
+      }
+      // On touchscreens stagger simultaneous draws. Retain the order of
+      // waiting scenes so even a slow device gives every visible card a turn.
+      if (compact.matches) {
+        waiting.add(render);
+        if (lastDraw === now || waiting.values().next().value !== render) {
+          requestFrame();
+          return;
+        }
+        waiting.delete(render);
+      }
+      // Carry a small scheduling delay across refresh intervals on 60/90/120 Hz displays.
+      nextFrame = Math.max(now - 7, Math.min(now, nextFrame)) + 1000/fps;
+    }
+    // Some high-DPI devices cannot sustain the frame budget. Lower the
+    // render resolution only after repeated misses, never on a single hitch.
+    if (compact.matches && !reduced && mobileRatio > 1 && elapsed < 200) {
+      slowFrames = elapsed > 61 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 7) {
+        mobileRatio -= .25;
+        slowFrames = 0;
+        resize();
+      }
+    }
+    const dt = Math.max(1, Math.min(hero ? 66 : 88, elapsed));
     const blend = 1 - Math.exp(-dt / 73);
     previous = now;
-    let moving = false;
     for (const key in target) {
       const diff = target[key] - pose[key];
       if (reduced || Math.abs(diff) < .001) pose[key] = target[key];
       else {
-        pose[key] += diff * blend;
-        moving = true;
+        if (key === 'screen') pose[key] += clamp(diff, dt/720);
+        else if (key === 'action') pose[key] += clamp(diff, dt/(name === 'campus' ? 1100 : 590));
+        else pose[key] += diff * (key === 'point' ? 1 - Math.exp(-dt/118) : blend);
       }
     }
 
     if (hero) {
-      const t = now - greeting;
-      const typingTime = now - typing;
-      // Ease the arm up, wave at the wrist and lower it back to the keys.
-      const lift = Math.max(0, Math.min(t / 360, (1700 - t) / 420, 1));
-      pose.wave = greeting ? (reduced ? 1 : lift * lift * (3 - 2 * lift)) : 0;
-      pose.swing = reduced ? 0 : Math.sin(t * .014);
-      pose.blink = typing && typingTime < 145;
-      const busy = typing && typingTime < 1040 && !greeting;
-      pose.type = busy ? Math.sin(typingTime * .021) : 0;
-      moving ||= !reduced && (busy || greeting && t < 1700);
-    }
-    if (name === 'editor') {
-      pose.time = reduced ? 0 : now * .001;
-      moving ||= !reduced && target.action > 0;
-    }
+      const waveTime = greeting ? Math.max(0, (now - greeting)/1000) : -1;
+      animate(pose, elapsed, waveTime, (now - reaction)/1000, reduced);
+    } else project.step(dt/1000);
 
     const { progress, yaw, pitch } = pose;
     const offset = hero ? -.39 : name === 'editor' ? -.27 : .28;
     const angle = yaw + progress * offset;
+    // Setting canvas.width clears the frame. Commit a resize only when
+    // we can draw its replacement, including during phone rotation.
+    if (pendingWidth && pendingWidth !== canvas.width) {
+      canvas.width = pendingWidth;
+      canvas.height = Math.round(pendingWidth * aspect);
+    }
+    lastDraw = now;
     draw(ctx, angle, pitch, pose, progress);
     if (!holder.classList.contains('ready')) holder.classList.add('ready');
-    if (moving) requestFrame();
+    if (project) project.afterDraw();
+    if (!reduced) requestFrame();
   }
 
   function resize() {
-    const ratio = compact.matches ? Math.min(1.5, devicePixelRatio) : Math.min(2, Math.max(1.45, devicePixelRatio));
-    const width = Math.min(1400, Math.round(holder.clientWidth * ratio));
-    if (width === canvas.width) return;
-    canvas.width = width;
-    canvas.height = Math.round(width * aspect);
+    const ratio = compact.matches ? Math.min(mobileRatio, devicePixelRatio) : Math.min(2, Math.max(1.45, devicePixelRatio));
+    const max = hero ? (compact.matches ? 720 : 1040) : (compact.matches ? 680 : 980);
+    const width = Math.min(max, Math.round(holder.clientWidth * ratio));
+    if (!width || width === pendingWidth) return;
+    pendingWidth = width;
     requestFrame();
   }
   function turn(horizontal, vertical = 0) {
@@ -169,31 +255,28 @@ function setup(holder, renderer) {
     requestFrame();
   }
 
-  function scheduleIdle() {
-    clearTimeout(idle);
-    if (!hero || motion.matches || !visible) return;
-    idle = setTimeout(() => {
-      if (!dragging && !greeting) {
-        typing = performance.now();
-        requestFrame();
-      }
-      scheduleIdle();
-    }, 4300 + Math.random() * 2300);
-  }
-
   function activate(show) {
+    waiting.delete(render);
     visible = show;
+    if (!show && project) project.cancelVisit();
     if (!show || motion.matches) {
-      typing = 0;
+      if (hero) {
+        reaction = -Infinity;
+        target.point = 0;
+        target.night = Number(document.documentElement.dataset.theme === 'dark');
+      }
       target.x = target.y = 0;
       if (!dragging) restore();
     }
+    previous = nextFrame = 0;
     if (show) {
       resize();
       scroll();
       requestFrame();
+    } else {
+      cancelAnimationFrame(frame);
+      frame = 0;
     }
-    scheduleIdle();
   }
 
   resize();
@@ -210,12 +293,15 @@ function setup(holder, renderer) {
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'slider');
   canvas.setAttribute('aria-label', 'Rotate the 3D ' + labels[name]);
+  if (!hero) canvas.setAttribute('aria-description', name === 'campus'
+    ? 'Tap or press Enter to preview the student dashboard.' : 'Tap or press Enter to run or stop the sketch.');
   canvas.setAttribute('aria-valuemin', '-90');
   canvas.setAttribute('aria-valuemax', '90');
   canvas.setAttribute('aria-valuenow', '0');
   canvas.setAttribute('aria-valuetext', 'Default view. Drag or use the arrow keys to rotate. Home resets the view.');
 
   function rotate(degrees) {
+    if (hero && target.screen) screenButton.click();
     clearTimeout(reset);
     holder.classList.add('used');
     const value = Math.round(clamp(degrees, 90));
@@ -233,8 +319,7 @@ function setup(holder, renderer) {
     const active = holder.classList.contains('active');
     if (hero) {
       greeting = active ? performance.now() : 0;
-      typing = 0;
-      target.x = target.y = 0;
+      target.point = target.x = target.y = 0;
     } else target.action = Number(active);
     restore();
   }
@@ -242,26 +327,84 @@ function setup(holder, renderer) {
   if (holder.classList.contains('active')) action();
 
   function trigger() {
-    holder.parentElement.querySelector('[data-action]').click();
+    holder.parentElement.querySelector(name === 'campus' ? '.campus-visit' : '[data-action]').click();
+  }
+  if (hero) {
+    const projects = document.querySelector('.actions a[href="#projects"]');
+    const theme = document.querySelector('.theme');
+    holder.addEventListener('screenchange', () => {
+      target.screen = Number(holder.parentElement.classList.contains('screen-open'));
+      target.point = target.x = target.y = 0;
+      restore();
+    });
+    theme.addEventListener('click', () => {
+      target.night = Number(document.documentElement.dataset.theme === 'dark');
+      if (visible && !motion.matches) reaction = performance.now();
+      requestFrame();
+    });
+    let hovering = false;
+    function point(event) {
+      if (event?.type === 'pointerenter') hovering = event.pointerType !== 'touch';
+      if (event?.type === 'pointerleave') hovering = false;
+      if (motion.matches || dragging || greeting) return;
+      const looking = hovering || projects.matches(':focus-visible');
+      if (looking) {
+        if (target.screen) screenButton.click();
+        restore();
+        const art = holder.getBoundingClientRect();
+        const button = projects.getBoundingClientRect();
+        const dy = art.top + art.height*.35 - button.top - button.height/2;
+        pose.slope = clamp(dy / Math.max(100, art.left - button.left), 1);
+      }
+      target.point = Number(looking);
+      target.x = 0;
+      target.y = looking ? pose.slope*.77 : 0;
+      requestFrame();
+    }
+    for (const event of ['pointerenter', 'pointerleave', 'focus', 'blur']) {
+      projects.addEventListener(event, point);
+    }
+    point();
   }
   canvas.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     clearTimeout(reset);
     canvas.setPointerCapture(event.pointerId);
-    dragging = { x: event.clientX, y: event.clientY, start: +canvas.getAttribute('aria-valuenow'), moved: false };
+    dragging = {
+      x: event.clientX, y: event.clientY, start: +canvas.getAttribute('aria-valuenow'),
+      moved: false, last: event.clientX, time: event.timeStamp, speed: 0, width: holder.clientWidth
+    };
   });
   canvas.addEventListener('pointermove', event => {
     if (!event.isPrimary) return;
     if (dragging) {
       const dx = dragging.x - event.clientX;
-      if (Math.hypot(dx, dragging.y - event.clientY) > 6) dragging.moved = true;
-      if (dragging.moved) rotate(dragging.start + 210 * dx / holder.clientWidth);
+      const dy = event.clientY - dragging.y;
+      if (!dragging.moved && Math.hypot(dx, dy) > 6) {
+        // Vertical touch movement belongs to native scrolling, even when
+        // the finger starts on the model. Never treat that swipe as a tap.
+        if (event.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) {
+          dragging = null;
+          return;
+        }
+        dragging.moved = true;
+      }
+      if (dragging.moved) {
+        const elapsed = event.timeStamp - dragging.time;
+        if (!hero && elapsed > 0) {
+          const velocity = (dragging.last - event.clientX)/Math.max(8, elapsed);
+          dragging.speed = .46*dragging.speed + .54*velocity;
+          dragging.last = event.clientX;
+          dragging.time = event.timeStamp;
+        }
+        rotate(dragging.start + 210 * dx / dragging.width);
+      }
     } else if (!motion.matches && event.pointerType !== 'touch' && !+canvas.getAttribute('aria-valuenow')) {
       const rect = holder.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width - .5;
       const y = (event.clientY - rect.top) / rect.height - .5;
       if (hero) {
-        if (greeting) return;
+        if (greeting || target.screen) return;
         target.x = clamp(x * 2.5, 1);
         target.y = clamp(-y * 1.9, 1);
         requestFrame();
@@ -269,7 +412,18 @@ function setup(holder, renderer) {
     }
   });
   canvas.addEventListener('pointerup', event => {
-    if (dragging && !dragging.moved && event.isPrimary) trigger();
+    if (!dragging || !event.isPrimary) return;
+    if (!dragging.moved) trigger();
+    else if (!hero && !motion.matches && event.timeStamp-dragging.time < 85) {
+      // Project a short glide from release speed and let the damped camera settle.
+      const glide = clamp(210 * dragging.speed * 92 / dragging.width, 24);
+      rotate(+canvas.getAttribute('aria-valuenow') + glide);
+    }
+  });
+  canvas.addEventListener('pointercancel', () => {
+    if (!dragging) return;
+    dragging = null;
+    restore();
   });
   canvas.addEventListener('lostpointercapture', event => {
     if (!dragging || !event.isPrimary) return;
@@ -284,7 +438,10 @@ function setup(holder, renderer) {
   canvas.addEventListener('keydown', event => {
     const delta = { ArrowLeft: -15, ArrowRight: 15, ArrowUp: 15, ArrowDown: -15 };
     if (event.key in delta) rotate(+canvas.getAttribute('aria-valuenow') + delta[event.key]);
-    else if (event.key === 'Home' || event.key === 'Escape') restore();
+    else if (event.key === 'Home' || event.key === 'Escape') {
+      if (hero && target.screen) screenButton.click();
+      restore();
+    }
     else if (event.key === 'End') rotate(90);
     else if (event.key === 'Enter' || event.key === ' ') trigger();
     else return;

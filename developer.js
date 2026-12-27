@@ -1,10 +1,22 @@
 import * as T from './assets/vendor/three.js';
-import { batch, box, cylinder, oval, part, shadow } from './parts.js';
+import { batch, box, cylinder, oval as sphere, part, shadow, lightMeshes } from './parts.js';
+
+import { laptop } from './laptop.js';
 
 const pi = Math.PI;
 const skin = 0xe59a67, blush = 0xe28860, lip = 0x893e31;
 const hair = 0x291c1e, navy = 0x294376, fabric = 0xbbbcc6, trim = 0x9698a5;
 const pants = 0x30344a, sole = 0xf5eddf, ink = 0x252438, orange = 0xff6025;
+
+// Most curls, knuckles and eye highlights cover only a handful of pixels.
+function oval(parent, color, w, h, d, x, y, z) {
+  const size = Math.max(w,h,d);
+  if (size > .4) return sphere(parent, color, w,h,d, x,y,z);
+  const detail = size > .14 ? (lightMeshes ? 12 : 16) : (lightMeshes ? 8 : 10);
+  const mesh = part(parent, new T.SphereGeometry(1, detail, detail*.7), color, x,y,z);
+  mesh.scale.set(w,h,d);
+  return mesh;
+}
 
 // Build each moving part in its own coordinate system before attaching the joint.
 function joint(parent, group, x, y, z) {
@@ -17,6 +29,10 @@ function joint(parent, group, x, y, z) {
 // Swept, tapered forms for locks of hair, clothing and fingers.
 // Each control point supplies its own radius in the fourth coordinate.
 function sweep(parent, color, points, segments = 22, sides = 12) {
+  if (lightMeshes) {
+    segments = Math.max(8, Math.round(segments * .64));
+    sides = Math.max(6, Math.round(sides * .75));
+  }
   const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
   const shape = new T.TubeGeometry(curve, segments, 1, sides);
   const { position, normal } = shape.attributes;
@@ -40,7 +56,7 @@ function face(head) {
   const width = y => 1.025 + .055 * y - .17 * Math.min(0, y) ** 2;
   const depth = (x, y) => .99 * Math.sqrt(Math.max(0, 1 - (x / width(y)) ** 2 - (y / 1.105) ** 2))
     + .095 * Math.max(0, -y);
-  const shape = new T.SphereGeometry(1, 64, 48);
+  const shape = new T.SphereGeometry(1, lightMeshes ? 40 : 64, lightMeshes ? 32 : 48);
   const vertices = shape.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
     const y = vertices.getY(i) * 1.105;
@@ -50,7 +66,7 @@ function face(head) {
   part(head, shape, skin, 0, 0, 0);
   oval(head, skin, .116, .173, .126, 0, -.187, .956);
   oval(head, 0xe39564, .154, .123, .144, 0, -.25, 1.016);
-  const eyes = [], irises = [];
+  const eyes = [], irises = [], brows = [], lids = [];
   for (const s of [-1, 1]) {
     oval(head, skin, .213, .285, .147, s * .96, -.181, .018).rotation.z = -s * .32;
     oval(head, blush, .138, .196, .067, s * 1.002, -.178, .117).rotation.z = -s * .32;
@@ -69,8 +85,14 @@ function face(head) {
     irises.push(joint(eye, iris, -.04 * s, -.008, .091));
     eyes.push(joint(head, eye, s * .405, -.058, .878));
     eye.rotation.y = s * .386;
-    sweep(head, hair, [[.176*s,.288,.95,.015],[.251*s,.345,.925,.057],
+    const lid = new T.Group();
+    sweep(lid, hair, [[-.211,.02,0,.009],[-.10,.063,.06,.026],[0,.067,.075,.028],[.12,.058,.058,.025],[.213,.02,0,.006]],14,8);
+    lids.push(joint(head, lid, s * .405, -.085, .888));
+    lid.rotation.y = eye.rotation.y;
+    const brow = new T.Group();
+    sweep(brow, hair, [[.176*s,.288,.95,.015],[.251*s,.345,.925,.057],
       [.412*s,.387,.845,.07],[.556*s,.372,.746,.055],[.699*s,.297,.657,.009]]);
+    brows.push(joint(head, brow, 0, 0, 0));
     for (const [x,y] of [[.491,-.36],[.564,-.32],[.61,-.381]]) {
       oval(head, 0xc97850, .023, .022, .02, s * x, y, depth(x,y));
     }
@@ -91,10 +113,16 @@ function face(head) {
   smile(0xfffaf0, .32, u => -.536 + .073*u*u, u => -.625 + .162*u*u, .018);
   smile(0xe5766d, .202, u => -.664 + .022*u*u, u => -.703 + .061*u*u, .019);
   for (const s of [-1,1]) oval(head, lip, .029, .03, .026, s*.354, -.456, depth(.354,-.456));
-  return ({ blink = false, x = 0, y = 0 }) => {
+  return ({ blink = 0, wink = 0, x = 0, y = 0, stretch = 0, sip = 0, type = 0, point = 0, bounce = 0 }) => {
     eyes.forEach((eye, i) => {
-      eye.scale.y = blink ? .07 : .928;
-      irises[i].position.set((i ? -.04 : .04) + .014 + .047*x, .023 + .044*y, .091);
+      const shut = Math.max(+blink, i ? wink : 0);
+      eye.scale.y = .928 - .885 * shut;
+      eye.visible = shut < .84;
+      lids[i].visible = !eye.visible;
+      brows[i].position.y = .058*bounce + .046*point - .037*shut + (i ? -.02 : .034)*wink;
+      brows[i].position.z = -brows[i].position.y * .37;
+      irises[i].position.set((i ? -.04 : .04) + .014 + .047*x - .027*point,
+        .023 + .044*y - .035*type - .028*sip + .017*stretch, .091);
     });
   };
 }
@@ -138,7 +166,7 @@ function curls(head) {
   }
 }
 
-function clothes(scene, riding) {
+function clothes(base, scene, riding) {
   // The open hoodie wraps around the shoulders and the sides of the T-shirt.
   oval(scene, navy, .755, 1.134, .579, 0, 2.662, -.369).rotation.x = .12;
   cylinder(scene, 0xd18a61, .356, .342, .808, 0, 3.841, -.233);
@@ -157,16 +185,11 @@ function clothes(scene, riding) {
     sweep(scene, sole, [[.569*s,3.572,.097,.026],[.537*s,3.462,.168,.028],
       [.576*s,3.171,.201,.024],[.57*s,2.966-.09*s,.189,.024]]);
     cylinder(scene, ink, .029, .029, .104, .57*s, 2.93-.09*s, .189, 10);
-    // Shoulder and elbow
-    sweep(scene, fabric, [[.637*s,3.461,-.379,.192],[.819*s,3.362,-.27,.32],
-      [.956*s,3.066,-.142,.293],[1.017*s,2.82,.169,.27],[.954*s,2.796,.303,.217]]);
-    oval(scene, fabric, .271, .262, .276, 1.015*s, 2.824, .17);
-    oval(scene, 0xadafbb, .289, .124, .277, 1.002*s, 2.947, .052).rotation.x = -.723;
 
     // Cuffed trousers and low-top trainers.
     const leg = new T.Group();
     leg.position.x = riding ? .37*s : 0;
-    scene.add(leg);
+    base.add(leg);
     sweep(leg, pants, [[.39*s,1.813,-.99,.24],[.455*s,1.845,-.68,.409],
       [.502*s,1.843,.284,.36],[.55*s,1.765,.764,.364],[.565*s,1.543,.904,.321],
       [.584*s,.783,1.011,.266],[.592*s,.455,1.019,.226]],36,20);
@@ -192,42 +215,112 @@ function clothes(scene, riding) {
   }
 }
 
+// A procedural two-segment arm. Shoulders, elbows and wrists are in desk space,
+// so hands stay on the keys or on the mug as the torso moves. A future GLB rig
+// can use these same targets for its wrist controls and finger bones.
 function arm(scene, s) {
+  const upper = new T.Group(), sleeve = new T.Group(), palm = new T.Group();
+  oval(upper, fabric, .307, .311, .325, 0, 0, .064);
+  sweep(upper, fabric, [[0,0,0,.3],[0,0,.22,.312],[0,0,.536,.29],[0,0,.82,.255]],16,16);
+  oval(upper, 0xadafbb, .289, .283, .108, 0, 0, .658).rotation.y = -.179*s;
+  oval(upper, fabric, .27, .267, .264, 0, 0, .797);
+  joint(scene, upper, 0, 0, 0);
   // +Z follows the forearm, with the palm down over the keyboard.
-  const sleeve = new T.Group(), palm = new T.Group();
   sweep(sleeve, fabric, [[0,0,-.024,.236],[0,0,.193,.257],
-    [0,0,.525,.223],[0,0,.764,.191]],16,20);
+    [0,0,.525,.223],[0,0,.764,.191]],16,16);
   for (const z of [.214,.581,.672]) {
     const r = .285 - .08*z;
     oval(sleeve, z === .581 ? 0xafb1bd : fabric, r, r, .093, 0, 0, z).rotation.y = .24*s;
   }
-  cylinder(sleeve, trim, .192, .189, .178, 0, 0, .781).rotation.x = pi/2;
+  cylinder(sleeve, trim, .192, .189, .178, 0, 0, .781, 24).rotation.x = pi/2;
   oval(sleeve, skin, .14, .104, .187, 0, 0, .893);
+  joint(scene, sleeve, 0, 0, 0);
   oval(palm, skin, .191, .099, .213, 0, 0, .13);
   sweep(palm, skin, [[-.097*s,0,.042,.068],[-.184*s,-.022,.149,.071],
     [-.215*s,-.046,.241,.053],[-.211*s,-.053,.272,.004]],12);
   const fingers = [];
   for (let i = 0; i < 4; i++) {
-    const finger = new T.Group(), l = [.233,.26,.224,.184][i];
-    sweep(finger, skin, [[0,0,-.05,.056],[0,.009,l*.43,.052],
-      [0,-.017,l*.83,.046],[0,-.049,l,.035],[0,-.057,l+.021,.002]],13);
+    const finger = new T.Group(), length = [.233,.26,.224,.184][i];
+    sweep(finger, skin, [[0,0,-.05,.056],[0,.009,length*.43,.052],
+      [0,-.017,length*.83,.046],[0,-.049,length,.035],[0,-.057,length+.021,.002]],10,9);
     fingers.push(joint(palm, finger, s*(i-1.5)*.09, 0, .264-.013*(i-1.72)**2));
   }
-  joint(sleeve, palm, 0,0,.921);
-  joint(scene, sleeve, 1.014*s, 2.82,.17);
-  return (wave, swing, type, hold) => {
-    const lift = s > 0 ? wave : 0;
-    sleeve.rotation.set(.037 + type*.044 - lift*1.602, s*(-.517+.68*lift),
-      lift * (-.421 + .134*swing), 'ZXY');
-    palm.rotation.set(.104 - lift*.183, s*(.354 - lift*.42) - lift*.345*swing,
-      s*.026 + lift*.562);
-    if (hold) {
-      sleeve.rotation.set(-.365, -.089, 0);
-      palm.rotation.set(-.02, .11, Math.PI);
+  joint(scene, palm, 0, 0, 0);
+
+  const shoulder = new T.Vector3(), elbow = new T.Vector3(), wrist = new T.Vector3();
+  const direction = new T.Vector3(), goal = new T.Vector3(), forward = new T.Vector3(0,0,1);
+  function segment(mesh, start, end, length) {
+    direction.subVectors(end, start);
+    mesh.position.copy(start);
+    mesh.scale.z = direction.length() / length;
+    mesh.quaternion.setFromUnitVectors(forward, direction.normalize());
+  }
+  // Key sequence and timing differ between hands. Each stroke has a short down
+  // phase, a soft release, then a small shift to the next group of keys.
+  const order = s > 0 ? [1,0,2,0,1,3,0,2] : [0,1,0,2,3,1,2,0];
+  return (pose, mug, lift) => {
+    const { wave = 0, swing = 0, point = 0, stretch = 0, grip = 0, sip = 0,
+      type = 0, time = 0, item } = pose;
+    const waveArm = s > 0 ? wave : 0;
+    const aim = s < 0 ? point : 0;
+    const hold = s > 0 ? grip : 0;
+    const beat = time * 4.12 + .114*Math.sin(time*5.3) + (s > 0 ? 0 : .49);
+    const index = order[Math.floor(beat) % order.length];
+    const press = Math.sin((beat % 1)*pi)**2 * type;
+    const row = Math.sin(time*4.3 + s)*type;
+    shoulder.set(.799*s, 3.367 + lift + stretch*.085 + aim*.08, -.274 - stretch*.085);
+    elbow.set(1.014*s, 2.862 + lift*.29 + .024*row, .17);
+    wrist.set(.555*s + .065*row, 2.907 + .042*type - .024*press, .993 + .073*Math.sin(time*3.1 + s)*type);
+    let pitch = .124 + .043*press, yaw = -.179*s + .081*row, roll = .02*s + .056*row;
+    if (waveArm) {
+      elbow.lerp(goal.set(1.292,3.102,.167),waveArm);
+      const angle = 1.505*waveArm;
+      wrist.set(-.46 + waveArm*(.87+.106*swing), .051+.831*Math.sin(angle), .826*Math.cos(angle)).add(elbow);
+      pitch -= waveArm*1.635;
+      yaw += waveArm*(.12-.58*swing);
+      roll += waveArm*.62;
     }
-    fingers.forEach((finger, i) => {
-      finger.rotation.x = (1-lift)*(.128 + type*Math.cos(i*1.9)*.18) - lift*.145;
-      finger.rotation.y = s * (i-1.5)*(.038 + lift*.198);
+    if (stretch) {
+      elbow.lerp(goal.set(1.471*s,3.951,-.245), stretch);
+      wrist.lerp(goal.set(1.782*s,4.806,-.378), stretch);
+      wrist.x += .61*s*Math.sin(stretch*pi);
+      pitch -= 1.56*stretch;
+      yaw += s*.445*stretch;
+      roll += s*.28*stretch;
+    }
+    if (aim) {
+      const slope = pose.slope || 0;
+      elbow.lerp(goal.set(-1.471,3.774,.13),aim);
+      wrist.lerp(goal.set(-2.255,4.121+.223*slope,.999),aim);
+      pitch += (.174-.625*slope)*aim;
+      yaw -= 1.085*aim;
+      roll += 1.37*aim;
+    }
+    if (hold) {
+      elbow.lerp(goal.set(1.559-.21*sip, 2.981+.371*sip, .291+.283*sip),hold);
+      // Let the cup lead the wrist all the way from the handle to the lip.
+      goal.set(.381,.267,-.389).applyQuaternion(mug.quaternion).add(mug.position);
+      wrist.lerp(goal,hold);
+      wrist.y += .209*Math.sin(hold*pi);
+      pitch -= (.1+.38*sip)*hold;
+      yaw -= (.115+.302*sip)*hold;
+      roll -= 1.48*hold;
+    }
+    if (s < 0 && item) {
+      wrist.set(-1.09,3.156,1.024);
+      pitch = -.385;
+      yaw = .02;
+      roll = pi;
+    }
+    segment(upper, shoulder, elbow, .814);
+    segment(sleeve, elbow, wrist, .921);
+    palm.position.copy(wrist);
+    palm.rotation.set(pitch,yaw,roll,'YXZ');
+    fingers.forEach((finger,i) => {
+      const key = i === index ? .206*press : -.035*press;
+      const open = waveArm + stretch;
+      finger.rotation.x = .068 + key - .19*open + (i === 0 ? -.23 : 1.75)*aim + 1.01*hold;
+      finger.rotation.y = s * (i-1.5)*(.038 + open*.18);
     });
   };
 }
@@ -252,7 +345,7 @@ function chair(scene) {
 }
 
 function desk(scene) {
-  shadow(scene, .17, .31, 7.48, 5.43, .242);
+  shadow(scene, .17, .31, 7.74, 5.62, .285);
   shadow(scene, 0, -.43, 4.026, 3.644, .397);
   box(scene, 0xc5814d, 5.63,.183,1.931,0,2.468,1.416,.073);
   box(scene, 0xedaf73, 5.65,.131,1.949,0,2.524,1.416,.06);
@@ -261,7 +354,8 @@ function desk(scene) {
       const x = s*2.56;
       box(scene,0xb2714a,.183,2.436,.195,x,1.222,z,.032);
       box(scene,0x85553e,.189,.087,.201,x,.045,z,.027);
-      shadow(scene,x,z,.764,.665,.31);
+      shadow(scene,x,z,.92,.787,.295);
+      shadow(scene,x,z,.412,.408,.475);
     }
     box(scene,0xab704a,.149,.197,1.612,s*2.56,2.301,1.415);
   }
@@ -269,6 +363,7 @@ function desk(scene) {
   scene.add(top);
   top.position.y = 2.592;
   shadow(top,0,1.49,3.727,2.162,.443);
+  shadow(top,-.09,1.47,3.047,1.72,.46);
   box(top, 0x87818a, 2.37,.087,1.399,-.09,.051,1.45);
   box(top, 0x353449, 2.061,.024,.576,0,.096,1.569);
   for (let i = 0; i < 14; i++) {
@@ -282,6 +377,7 @@ function desk(scene) {
   lid.rotation.x = .27;
   box(lid, 0x676574,2.398,1.335,.102,0,.664,0,.051,4);
   box(lid, ink,2.26,1.225,.036,0,.714,-.048,.016);
+  const scrollCode = laptop(lid);
   // A code sticker on the lid.
   cylinder(lid, orange,.327,.327,.019,0,.664,.056).rotation.x = pi/2;
   for (const s of [-1,1]) {
@@ -305,13 +401,13 @@ function desk(scene) {
     leaf.rotation.set(.09+i*.109,a,.15,'YXZ');
   }
   const mug = new T.Group();
-  top.add(mug);
-  mug.position.set(2.147,0,1.212);
-  shadow(mug,0,0,1.079,1.091,.382);
+  const rest = new T.Vector3(2.04, 2.592, 1.176);
+  const shade = shadow(top,rest.x,rest.z,1.14,1.1,.47);
   cylinder(mug,sole,.264,.231,.526,0,.274,0);
   cylinder(mug,0x663924,.227,.226,.014,0,.536,0);
   sweep(mug,sole,[[.203,.429,0,.043],[.395,.437,0,.046],[.453,.312,0,.046],
     [.391,.19,0,.046],[.208,.154,0,.046]]);
+  joint(scene, mug, rest.x,rest.y,rest.z);
   const pad = new T.Group();
   top.add(pad);
   pad.position.set(1.828,.008,1.945);
@@ -322,28 +418,63 @@ function desk(scene) {
   box(pad,orange,.921,.029,.565,0,.126,0,.013);
   box(pad,ink,.048,.045,.581,.294,.126,0);
   cylinder(pad,ink,.023,.023,.726,-.069,.163,.031).rotation.z = pi/2;
+
+  const lip = new T.Vector3(), rim = new T.Vector3();
+  return {
+    mug,
+    update(head, { sip = 0, drink = 0, line = 0 }) {
+      scrollCode(line);
+      // Keep the near edge of the cup on the lower lip while it tilts.
+      mug.rotation.set(-.56*drink, .44*(1-sip), .12*drink, 'YXZ');
+      lip.set(0,-.63,.926).multiplyScalar(head.scale.x).applyQuaternion(head.quaternion).add(head.position);
+      rim.set(0,.535,-.227).applyQuaternion(mug.quaternion);
+      mug.position.copy(rest).lerp(lip.sub(rim),sip);
+      mug.position.y += .29*Math.sin(pi*sip);
+      mug.position.z += .094*Math.sin(pi*sip);
+      shade.material.opacity = .47*(1-Math.min(1,sip*5));
+    }
+  };
 }
 
 export function developer(scene, riding = false) {
-  if (!riding) {
-    desk(scene);
-    chair(scene);
-  }
-  clothes(scene, riding);
+  const deskProps = riding ? null : desk(scene);
+  if (!riding) chair(scene);
+  const torso = new T.Group();
+  clothes(scene, torso, riding);
+  joint(scene, torso, 0, 0, 0);
   const head = new T.Group();
   const look = face(head);
   curls(head);
   joint(scene, head, 0,4.822,-.116);
   head.scale.setScalar(riding ? 1.12 : .926);
+  // The static shadow map works for the furniture. Receiving it on the moving
+  // face would leave the shadows of the nose and eyebrows behind.
+  if (!riding) head.traverse(mesh => { mesh.receiveShadow = false; });
   const left = arm(scene,1), right = arm(scene,-1);
-  return (pose) => {
-    const { x = 0, y = 0, wave = 0, swing = 0, type = 0 } = pose;
+  return pose => {
+    const { x = 0, y = 0, wave = 0, type = 0, point = 0, breath = 0,
+      stretch = 0, sip = 0, drink = 0, bounce = 0, tilt = 0, time = 0 } = pose;
+    const lift = breath*.035 + stretch*.104 + bounce*.115 + wave*.043 + type*.012*Math.sin(time*9);
+    const focus = type * (1 - Math.min(1, Math.hypot(x,y)));
+    torso.position.y = lift;
+    torso.rotation.x = -.049*stretch + .018*focus;
+    torso.rotation.y = -.14*point + .056*sip;
     if (riding) {
       head.position.y = 4.932;
       head.rotation.set(-.12 - y*.2, .795 + x*.32, .062 - wave*.116, 'YXZ');
-    } else head.rotation.set(-.129 - .154*y, .393 + .29*x + .231*wave, -.047 + .073*x + .11*wave, 'YXZ');
+    } else {
+      head.position.set(.048*wave - .124*point + .033*tilt, 4.822 + lift - .057*sip,
+        -.116 - .247*stretch + .089*focus + .079*sip);
+      head.rotation.set(
+        -.129 - .154*y + .236*focus + .118*sip - .161*drink - .234*stretch - .057*bounce + .015*breath,
+        .393 + .29*x + .231*wave - .431*point - .18*focus - .128*sip + .108*tilt,
+        -.047 + .073*x + .11*wave + .126*point + .166*tilt + .041*stretch,
+        'YXZ'
+      );
+      deskProps.update(head, pose);
+    }
     look(pose);
-    left(wave, swing, type);
-    right(0, 0, -type, pose.item);
+    left(pose, deskProps?.mug, lift);
+    right(pose, null, lift);
   };
 }

@@ -13,8 +13,15 @@
   <script>
     try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light' } catch {}
     document.documentElement.classList.add('js')
+    // Follow an incoming section link before starting animated navigation.
+    if (location.hash) {
+      document.documentElement.classList.add('opening-section')
+      window.addEventListener('pageshow', () => requestAnimationFrame(() => {
+        document.documentElement.classList.remove('opening-section')
+      }), { once: true })
+    }
     // Let the browser fetch Three.js while the page loads, before it discovers nested imports.
-    if (location.protocol !== 'file:' && 'WebGL2RenderingContext' in window) {
+    if (location.protocol !== 'file:' && !location.hash && 'WebGL2RenderingContext' in window) {
       for (const href of ['assets/vendor/three.js', 'models.js']) {
         const link = document.createElement('link')
         link.rel = 'modulepreload'
@@ -25,12 +32,19 @@
     }
   </script>
   <link rel="stylesheet" href="style.css">
+  <script src="assets/vendor/gsap.min.js" defer></script>
+  <script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="projects.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="contact.js" defer></script>
+  <script src="profile.js" defer></script>
+  <script src="roadmap.js" defer></script>
   <script src="flight.js" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M21.5 2.5 2 10.2l8.1 3.7L14 22l7.5-19.5ZM10.1 13.9 21.5 2.5"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
     <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
     <symbol id="github" viewBox="0 0 24 24">
@@ -39,10 +53,17 @@
     <symbol id="linkedin" viewBox="0 0 24 24">
       <path stroke="none" fill="currentColor" fill-rule="evenodd" d="M3.5 1.5h17a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2ZM5 9.4v9.7h3.1V9.4H5ZM6.55 4.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm3.6 4.9v9.7h3.07v-4.78c0-1.26.25-2.46 1.82-2.46 1.54 0 1.57 1.45 1.57 2.55v4.69h3.05v-5.29c0-2.62-.56-4.66-3.62-4.66-1.47 0-2.44.81-2.84 1.57h-.04V9.4Z"/>
     </symbol>
-    <symbol id="night" viewBox="0 0 24 24"><path d="M20.8 14.1A9.2 9.2 0 0 1 9.9 3.2a9.1 9.1 0 0 0 10.9 10.9Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+    <symbol id="night" viewBox="0 0 24 24"><path d="M20.8 14.1A9.2 9.2 0 1 1 9.9 3.2a9.1 9.1 0 0 0 10.9 10.9Z"/><path d="M17 3v6m-3-3h6"/></symbol>
     <symbol id="day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
     <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12L3 7m9 5 9-5"/></symbol>
+    <symbol id="photo" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.3"/><path d="m5 20 10-10 7 7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="challenge" viewBox="0 0 24 24"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></symbol>
+    <symbol id="solution" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/></symbol>
     <symbol id="spin" viewBox="0 0 24 24"><path d="M4 9C.8 10.3.4 13 3.1 14.7c3.8 2.4 13.5 2.5 17.6-.1C25 12 21.5 8 15 8H8m3-3L8 8l3 3"/></symbol>
     <symbol id="spark" viewBox="0 0 48 48">
       <path fill="currentColor" stroke="none" d="M24 0C27 18 30 21 48 24 30 27 27 30 24 48 21 30 18 27 0 24 18 21 21 18 24 0Z"/>
@@ -68,7 +89,7 @@
           <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M20.8 14.1A9.2 9.2 0 0 1 9.9 3.2a9.1 9.1 0 1 0 10.9 10.9Z"/></svg>
           <svg class="sun" aria-hidden="true"><use href="#day"/></svg>
         </button>
-        <a class="button talk" href="#contact">Let’s talk <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="button talk" href="#contact">Let's Talk <svg aria-hidden="true"><use href="#out"/></svg></a>
         <button type="button" class="menu" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span></span><span></span></button>
       </div>
     </div>
@@ -77,24 +98,34 @@
   <main id="main">
     <section class="hero wrap" id="home" aria-labelledby="name">
       <div class="intro">
-        <p class="status mono"><span></span>Available for work</p>
+        <p class="eyebrow"><span aria-hidden="true">👋</span> Hello, I'm</p>
         <h1 id="name"><span>Atharva<svg viewBox="0 0 65 63" aria-hidden="true"><path d="M6 34Q8 24 13 7M25 41Q37 27 50 16M34 56l24-4"/></svg></span> Halam<span class="stop">.</span></h1>
         <p class="role">Full-Stack &amp; Python Developer</p>
-        <p class="bio">I build responsive web apps. I’m learning to connect React interfaces to Python APIs and bring LLMs into my projects.</p>
+        <p class="bio">I build interactive websites and full-stack applications with a focus on clean interfaces, reliable backends and creative 3D experiences.</p>
+        <p class="availability">
+          <span><span aria-hidden="true">📍</span> Mumbai, India</span>
+          <span aria-hidden="true">·</span>
+          <span><span class="online" aria-hidden="true">🟢</span> Open to opportunities</span>
+        </p>
         <div class="actions">
-          <a class="button primary" href="#projects">View Projects <svg aria-hidden="true"><use href="#down"/></svg></a>
-          <a class="button secondary" href="#contact">Contact Me <svg aria-hidden="true"><use href="#out"/></svg></a>
-        </div>
-        <div class="quick-links">
+          <a class="button primary" href="#projects">View Projects <svg aria-hidden="true"><use href="#out"/></svg></a>
+          <a class="button secondary" href="#contact">Let's Talk <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.92L3 21l1.42-4.87A9 9 0 1 1 21 11.5Z"/><path d="M8 11.5h.05m3.95 0h.05m3.95 0h.05"/></svg></a>
           <div class="social">
             <a href="https://github.com/Atharvaa-dev" aria-label="GitHub" title="GitHub" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg></a>
             <a href="https://www.linkedin.com/in/atharv-halam-618b17366/" aria-label="LinkedIn" title="LinkedIn" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#linkedin"/></svg></a>
             <a href="mailto:atharvahalam4@gmail.com" aria-label="Email Atharva" title="Email Atharva"><svg aria-hidden="true"><use href="#mail"/></svg></a>
           </div>
-          <span class="location">Mumbai, India</span>
         </div>
       </div>
       <div class="art">
+        <svg class="art-dots" aria-hidden="true">
+          <defs>
+            <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+              <circle cx="9" cy="9" r="1" fill="var(--dot)" stroke="none"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#dots)" stroke="none"/>
+        </svg>
         <div class="model" data-model="developer">
           <img src="assets/developer.webp" width="1500" height="1200" fetchpriority="high" alt="A curly-haired developer in a hoodie, smiling over his laptop at a wooden desk">
         </div>
@@ -104,6 +135,10 @@
         <button type="button" class="greeting" data-action aria-label="Tap to wave at the developer">
           tap to wave
           <svg viewBox="0 0 92 52" aria-hidden="true"><path d="M85 7Q73 45 8 32M26 20Q15 28 7 32Q16 39 21 48"/></svg>
+        </button>
+        <button type="button" class="screen-view" aria-pressed="false" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+          <span>View screen</span>
         </button>
         <div class="hint" aria-hidden="true">drag to rotate
           <svg viewBox="0 0 86 52"><path d="M81 7Q58 35 17 33M30 20Q22 27 12 33Q21 41 32 44"/></svg>
@@ -116,122 +151,419 @@
         <h2 id="work-title"><svg aria-hidden="true"><use href="#star"/></svg>Selected projects</h2>
         <a class="link" href="https://github.com/Atharvaa-dev?tab=repositories" target="_blank" rel="noopener noreferrer">More on GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
       </div>
-      <div class="projects">
-        <article id="campus-details">
+      <div class="projects"></div>
+      <noscript>
+        <p><a class="link" href="https://github.com/Atharvaa-dev/smart-campus-management">Smart Campus Management on GitHub ↗</a> ·
+          <a class="link" href="https://smart-campus-management-rouge.vercel.app/login.html">Live Demo ↗</a></p>
+        <p><a class="link" href="https://github.com/Atharvaa-dev/portfolio">Interactive Portfolio on GitHub ↗</a></p>
+      </noscript>
+
+      <template id="project-card">
+        <article class="project-card">
           <div class="project">
-            <div class="model" data-model="campus">
-              <img src="assets/campus.webp" alt="" width="1320" height="756" loading="lazy">
+            <div class="switcher preview-switch" role="group">
+              <button type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#cube"/></svg>3D</button>
+              <button type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#photo"/></svg>Screenshots</button>
+            </div>
+            <div class="model">
+              <img alt="" width="1320" height="756" loading="lazy">
               <span class="drag-label" aria-hidden="true"><svg><use href="#spin"/></svg>Drag to rotate</span>
               <button type="button" class="scene-toggle" data-action>
-                <span><svg aria-hidden="true"><use href="#night"/></svg>Night view</span>
-                <span><svg aria-hidden="true"><use href="#day"/></svg>Day view</span>
+                <span><svg aria-hidden="true"><use/></svg></span>
+                <span><svg aria-hidden="true"><use/></svg></span>
               </button>
             </div>
-            <a href="https://github.com/Atharvaa-dev/smart-campus-management" target="_blank" rel="noopener noreferrer">
-              <h3>Smart Campus Management <svg aria-hidden="true"><use href="#out"/></svg></h3>
-            </a>
+            <button type="button" class="screens" aria-haspopup="dialog" hidden>
+              <span class="devices"></span>
+              <span class="expand"><svg aria-hidden="true"><use href="#expand"/></svg>Expand</span>
+            </button>
           </div>
-          <p>One portal for class schedules, attendance and coursework.</p>
-          <ul class="tags"><li>Node.js</li><li>Express</li><li>MySQL</li><li>JavaScript</li></ul>
-          <ul class="highlights">
-            <li>Built separate workflows for students and administrators.</li>
-            <li>Matched assignments by course and semester so students see only their own coursework.</li>
-          </ul>
-          <div class="links">
-            <a class="link" href="https://github.com/Atharvaa-dev/smart-campus-management" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg>GitHub Repo</a>
-            <a class="link" href="https://smart-campus-management-rouge.vercel.app/login.html" target="_blank" rel="noopener noreferrer">Live Demo <svg aria-hidden="true"><use href="#out"/></svg></a>
-          </div>
-        </article>
-        <article id="portfolio-details">
-          <div class="project">
-            <div class="model" data-model="editor">
-              <img src="assets/editor.webp" alt="" width="1320" height="756" loading="lazy">
-              <span class="drag-label" aria-hidden="true"><svg><use href="#spin"/></svg>Drag to rotate</span>
-              <button type="button" class="scene-toggle" data-action>
-                <span><svg aria-hidden="true"><use href="#play"/></svg>Run sketch</span>
-                <span><svg aria-hidden="true"><use href="#stop"/></svg>Stop sketch</span>
-              </button>
+          <div class="project-body">
+            <p class="project-type mono"></p>
+            <h3></h3>
+            <p class="summary"></p>
+            <ul class="tags" aria-label="Tech stack"></ul>
+            <dl class="project-notes">
+              <dt><svg aria-hidden="true"><use href="#challenge"/></svg>Challenge</dt>
+              <dd></dd>
+              <dt><svg aria-hidden="true"><use href="#solution"/></svg>Solution</dt>
+              <dd></dd>
+            </dl>
+            <div class="links">
+              <a class="link source" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg>GitHub Repo</a>
+              <a class="button demo" target="_blank" rel="noopener noreferrer">Live Demo <svg aria-hidden="true"><use href="#out"/></svg></a>
+              <button class="button study" type="button" aria-haspopup="dialog">Case Study <svg aria-hidden="true"><use href="#forward"/></svg></button>
             </div>
-            <a href="https://github.com/Atharvaa-dev/portfolio" target="_blank" rel="noopener noreferrer">
-              <h3>Interactive Portfolio <svg aria-hidden="true"><use href="#out"/></svg></h3>
-            </a>
-          </div>
-          <p>A responsive portfolio with 3D scenes you can explore.</p>
-          <ul class="tags"><li>Three.js</li><li>JavaScript</li><li>CSS3</li><li>HTML5</li></ul>
-          <ul class="highlights">
-            <li>Built a 3D character that follows your pointer and waves when you tap.</li>
-            <li>Shared one renderer across scenes and paused offscreen animations to reduce graphics work.</li>
-          </ul>
-          <div class="links">
-            <a class="link" href="https://github.com/Atharvaa-dev/portfolio" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg>GitHub Repo</a>
-            <a class="link" href="https://portfolio-atharvaa1.vercel.app/" target="_blank" rel="noopener noreferrer">Live Demo <svg aria-hidden="true"><use href="#out"/></svg></a>
           </div>
         </article>
-      </div>
+      </template>
+
+      <dialog class="project-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-view">
+        <div class="dialog-bar">
+          <div>
+            <p class="project-type mono" id="dialog-view"></p>
+            <h3 id="dialog-title"></h3>
+          </div>
+          <button type="button" class="close" aria-label="Close project details"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="gallery">
+          <div class="switcher" role="group" aria-label="Screenshot size">
+            <button type="button" aria-pressed="true">Desktop</button>
+            <button type="button" aria-pressed="false">Mobile</button>
+          </div>
+          <div class="capture" aria-live="polite"></div>
+        </div>
+        <div class="case-content">
+          <ul class="tags" aria-label="Tech stack"></ul>
+          <p class="case-intro"></p>
+          <div class="case-sections"></div>
+        </div>
+        <div class="dialog-links links"></div>
+      </dialog>
     </section>
 
-    <section class="wrap block split" id="about" aria-labelledby="about-title">
+    <section class="wrap block" id="about" aria-labelledby="about-title">
       <h2 id="about-title"><svg aria-hidden="true"><use href="#star"/></svg>About me</h2>
+      <div class="portrait">
+        <button type="button" class="flip" aria-controls="portrait-back" aria-expanded="false" aria-label="Flip portrait to see what I’m looking for" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.4 9.4a8 8 0 1 1 .7 7.2"/></svg>
+          <span>Flip</span>
+        </button>
+        <div class="portrait-inner">
+          <div class="portrait-face">
+            <div class="photo">
+              <span aria-hidden="true">AH<span class="stop">.</span></span>
+              <img loading="lazy" decoding="async" src="assets/profile.jpg" alt="Atharva Halam" width="960" height="960">
+            </div>
+            <span class="signature" aria-hidden="true">Atharva Halam</span>
+          </div>
+          <div class="portrait-face portrait-back" id="portrait-back" inert aria-hidden="true">
+            <svg aria-hidden="true"><use href="#spark"/></svg>
+            <strong>Let’s work together.</strong>
+            <p>I’m looking for a Python or full-stack internship where I can build APIs and learn from a team.</p>
+            <a href="#contact" class="link">Get in touch <svg aria-hidden="true"><use href="#out"/></svg></a>
+          </div>
+        </div>
+      </div>
+
       <div class="story">
-        <p>I’m a final-year IT student in Mumbai, building full-stack projects and learning how to structure Python backends. I like Python because I can keep API logic readable and use the same language to work with AI models. Java gave me a foundation in object-oriented programming, and I’m putting it to use in a project I’m still building.</p>
+        <p>I’m a final-year IT student in Mumbai. I like following a feature from a tap on a phone all the way to a database query. I’m focusing on <strong>Python</strong> because it keeps my API code readable and gives me a way to explore AI.</p>
+        <h3>Education &amp; experience</h3>
+        <ol class="timeline">
+          <li>
+            <details open>
+              <summary>
+                <span class="timeline-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5ZM6 10v6q6 5 12 0v-6m4-2v7"/></svg></span>
+                <span><small class="mono">Education · Final year</small>Information Technology</span>
+              </summary>
+              <p>I learned object-oriented programming with Java. I’m using it now in a project I’m still building.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary>
+                <span class="timeline-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V9m14 11V9M3 9l9-6 9 6ZM9 13v3m6-3v3m-3-3v7"/></svg></span>
+                <span><small class="mono">Full-stack project</small>Smart Campus Management</span>
+              </summary>
+              <p>I built separate workflows for students and administrators. Students see assignments for their class, while administrators can publish notices for everyone.</p>
+              <a class="link" href="#campus-details">Explore Smart Campus <svg aria-hidden="true"><use href="#out"/></svg></a>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary>
+                <span class="timeline-icon"><svg aria-hidden="true"><use href="#cube"/></svg></span>
+                <span><small class="mono">Frontend · 3D project</small>Interactive Portfolio</span>
+              </summary>
+              <p>I built a developer character with moving hands and eyes. To keep the page responsive on phones, I pause 3D rendering during swipes.</p>
+              <a class="link" href="#portfolio-details">Explore the portfolio project <svg aria-hidden="true"><use href="#out"/></svg></a>
+            </details>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="wrap block split" id="skills" aria-labelledby="skills-title">
-      <h2 id="skills-title"><svg aria-hidden="true"><use href="#star"/></svg>Tech stack</h2>
-      <dl class="skills">
-        <div><dt>Frontend</dt><dd>HTML5, CSS3, JavaScript (ES6+), Bootstrap, Three.js</dd></div>
-        <div><dt>Primary backend focus</dt><dd>Python, REST APIs</dd></div>
-        <div><dt>Backend experience</dt><dd>Node.js, Express</dd></div>
-        <div><dt>Additional language</dt><dd>Java</dd></div>
-        <div><dt>Databases &amp; tools</dt><dd>MySQL, SQL, Git, GitHub, VS Code</dd></div>
-        <div><dt>AI learning goals</dt><dd>Prompt engineering, LLMs, OpenAI and Gemini API integration</dd></div>
-      </dl>
+    <section class="wrap block" id="skills" aria-labelledby="skills-title">
+      <div class="skills-lead">
+        <h2 id="skills-title"><svg aria-hidden="true"><use href="#star"/></svg>Tech stack</h2>
+        <p>Pick a skill to see where I use it.</p>
+      </div>
+      <div class="skills">
+        <div class="skill-card frontend">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>Frontend</h3>
+          <ul>
+            <li>
+              <button type="button" class="skill html5" aria-describedby="tip-html5">
+                <img class="tech-icon" src="assets/icons/html5.svg" width="40" height="40" loading="lazy" alt=""><span>HTML5</span>
+              </button>
+              <span class="skill-tip" id="tip-html5" role="tooltip" hidden>I used semantic sections, headings and links to make this portfolio easy to navigate with a keyboard.</span>
+            </li>
+            <li>
+              <button type="button" class="skill css3" aria-describedby="tip-css3">
+                <img class="tech-icon" src="assets/icons/css3.svg" width="40" height="40" loading="lazy" alt=""><span>CSS3</span>
+              </button>
+              <span class="skill-tip" id="tip-css3" role="tooltip" hidden>I used CSS Grid and media queries to fit the project cards to phones, tablets and desktops.</span>
+            </li>
+            <li>
+              <button type="button" class="skill javascript" aria-describedby="tip-javascript">
+                <img class="tech-icon" src="assets/icons/javascript.svg" width="40" height="40" loading="lazy" alt=""><span>JavaScript</span>
+              </button>
+              <span class="skill-tip" id="tip-javascript" role="tooltip" hidden>I built the screenshot gallery, theme switch and keyboard controls for the 3D scenes.</span>
+            </li>
+            <li>
+              <button type="button" class="skill bootstrap" aria-describedby="tip-bootstrap">
+                <picture>
+                  <source media="(pointer: coarse), (max-width: 740px)" type="image/webp" srcset="assets/icons/bootstrap.webp">
+                  <img class="tech-icon" src="assets/icons/bootstrap.svg" width="40" height="40" loading="lazy" alt="">
+                </picture><span>Bootstrap</span>
+              </button>
+              <span class="skill-tip" id="tip-bootstrap" role="tooltip" hidden>My first portfolio used Bootstrap’s responsive grid and spacing utilities to lay out the About page.</span>
+            </li>
+            <li>
+              <button type="button" class="skill threejs" aria-describedby="tip-threejs">
+                <img class="tech-icon" src="assets/icons/threejs.svg" width="40" height="40" loading="lazy" alt=""><span>Three.js</span>
+              </button>
+              <span class="skill-tip" id="tip-threejs" role="tooltip" hidden>I built the developer, campus and editor from 3D shapes. The scenes share one renderer.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="skill-card backend">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1M7 17.5h.1M12 6.5h5M12 17.5h5"/></svg>Backend</h3>
+          <ul>
+            <li>
+              <button type="button" class="skill python" aria-describedby="tip-python">
+                <picture>
+                  <source media="(pointer: coarse), (max-width: 740px)" type="image/webp" srcset="assets/icons/python.webp">
+                  <img class="tech-icon" src="assets/icons/python.svg" width="40" height="40" loading="lazy" alt="">
+                </picture><span>Python</span>
+              </button>
+              <span class="skill-tip" id="tip-python" role="tooltip" hidden>My main backend focus. I’m practicing how to validate input and keep the logic behind a REST API easy to read.</span>
+            </li>
+            <li>
+              <button type="button" class="skill nodejs" aria-describedby="tip-nodejs">
+                <picture>
+                  <source media="(pointer: coarse), (max-width: 740px)" type="image/webp" srcset="assets/icons/nodejs.webp">
+                  <img class="tech-icon" src="assets/icons/nodejs.svg" width="40" height="40" loading="lazy" alt="">
+                </picture><span>Node.js</span>
+              </button>
+              <span class="skill-tip" id="tip-nodejs" role="tooltip" hidden>I used Node.js to run the Smart Campus backend for attendance, assignments and student records.</span>
+            </li>
+            <li>
+              <button type="button" class="skill express" aria-describedby="tip-express">
+                <img class="tech-icon" src="assets/icons/express.svg" width="40" height="40" loading="lazy" alt=""><span>Express</span>
+              </button>
+              <span class="skill-tip" id="tip-express" role="tooltip" hidden>I used Express to route requests between the Smart Campus interface and its database.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="skill-card database">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>Database</h3>
+          <ul>
+            <li>
+              <button type="button" class="skill mysql" aria-describedby="tip-mysql">
+                <img class="tech-icon" src="assets/icons/mysql.svg" width="40" height="40" loading="lazy" alt=""><span>MySQL</span>
+              </button>
+              <span class="skill-tip" id="tip-mysql" role="tooltip" hidden>In Smart Campus, SQL queries match assignments to the student’s course and semester.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="skill-card dev-tools">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7a5.5 5.5 0 0 0-7-4l3.5 3.5-3 3L3 6a5.5 5.5 0 0 0 7 7l7 7a2.1 2.1 0 1 0 3-3l-7-7a5 5 0 0 0 0-3Z"/></svg>Tools</h3>
+          <ul>
+            <li>
+              <button type="button" class="skill git" aria-describedby="tip-git">
+                <img class="tech-icon" src="assets/icons/git.svg" width="40" height="40" loading="lazy" alt=""><span>Git</span>
+              </button>
+              <span class="skill-tip" id="tip-git" role="tooltip" hidden>I use branches and commits to work on each portfolio update and compare it with the previous version.</span>
+            </li>
+            <li>
+              <button type="button" class="skill github" aria-describedby="tip-github">
+                <svg class="tech-icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+              </button>
+              <span class="skill-tip" id="tip-github" role="tooltip" hidden>I publish the source for Smart Campus and this portfolio on GitHub, along with setup instructions.</span>
+            </li>
+            <li>
+              <button type="button" class="skill vscode" aria-describedby="tip-vscode">
+                <picture>
+                  <source media="(pointer: coarse), (max-width: 740px)" type="image/webp" srcset="assets/icons/vscode.webp">
+                  <img class="tech-icon" src="assets/icons/vscode.svg" width="40" height="40" loading="lazy" alt="">
+                </picture><span>VS Code</span>
+              </button>
+              <span class="skill-tip" id="tip-vscode" role="tooltip" hidden>I use VS Code for editing frontend files and working through backend code.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="skill-card learning">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5ZM5 16v5m-2.5-2.5h5M19 3v2m-1-1h2"/></svg>Currently learning</h3>
+          <ul>
+            <li>
+              <button type="button" class="skill react" aria-describedby="tip-react">
+                <img class="tech-icon" src="assets/icons/react.svg" width="40" height="40" loading="lazy" alt=""><span>React</span>
+              </button>
+              <span class="skill-tip" id="tip-react" role="tooltip" hidden>I’m learning how to build reusable components and connect a React interface to a Python API.</span>
+            </li>
+            <li>
+              <button type="button" class="skill django" aria-describedby="tip-django">
+                <img class="tech-icon" src="assets/icons/django.svg" width="40" height="40" loading="lazy" alt=""><span>Django</span>
+              </button>
+              <span class="skill-tip" id="tip-django" role="tooltip" hidden>I’m learning how Django models, views and URLs work together in a Python web app.</span>
+            </li>
+            <li>
+              <button type="button" class="skill ai" aria-describedby="tip-ai">
+                <svg class="tech-icon" viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" stroke="none" d="M15 3Q17 16 30 18Q17 20 15 33Q13 20 0 18Q13 16 15 3Z"/><path d="M29 3v8M25 7h8M30 25v6m-3-3h6" stroke-width="2.8"/></svg><span>AI integration</span>
+              </button>
+              <span class="skill-tip" id="tip-ai" role="tooltip" hidden>I want to connect a Python backend to an LLM API and build a Q&amp;A tool that finds answers in documents.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <section class="wrap block" id="roadmap" aria-labelledby="roadmap-title">
-      <h2 id="roadmap-title"><svg aria-hidden="true"><use href="#star"/></svg>Currently learning</h2>
-      <div class="flight" aria-hidden="true">
-        <svg viewBox="0 0 1000 115" preserveAspectRatio="none" class="trail">
-          <path d="M0 89 C195 130 301 -18 503 52 S800 104 1000 20" stroke-dasharray="5 9"/>
-        </svg>
-        <svg class="spark s1"><use href="#spark"/></svg>
-        <svg class="spark s2"><use href="#spark"/></svg>
-        <svg class="spark s3"><use href="#spark"/></svg>
-        <div class="model launchpad"><img src="assets/rocket.webp" width="480" height="480" loading="lazy" alt=""></div>
+      <div class="map-panel">
+        <div class="map-heading">
+          <h2 id="roadmap-title"><svg aria-hidden="true"><use href="#star"/></svg>Currently learning</h2>
+          <button type="button" class="replay" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4.4 10A8.4 8.4 0 1 1 6 18"/></svg>Replay flight
+          </button>
+        </div>
+        <div class="journey">
+          <div class="flight" aria-hidden="true">
+            <svg class="trail">
+              <path class="course"/>
+              <path class="travelled"/>
+            </svg>
+            <svg class="planet" viewBox="0 0 104 80">
+              <defs>
+                <radialGradient id="violet-sky" cx=".32" cy=".23" r=".81">
+                  <stop stop-color="#e4d8ff"/><stop offset=".52" stop-color="#b4a1ff"/>
+                  <stop offset=".90" stop-color="#8967ef"/><stop offset="1" stop-color="#7252dc"/>
+                </radialGradient>
+                <linearGradient id="rings"><stop stop-color="#956de8"/><stop offset=".42" stop-color="#dfcdff"/><stop offset="1" stop-color="#855ace"/></linearGradient>
+              </defs>
+              <g transform="rotate(-23 52 40)" stroke="url(#rings)" stroke-width="6">
+                <ellipse cx="52" cy="40" rx="49" ry="12"/>
+                <circle cx="52" cy="40" r="31" fill="url(#violet-sky)" stroke="none"/>
+                <path d="M3 40a49 12 0 0 0 98 0"/>
+              </g>
+            </svg>
+            <span class="moonlet"></span>
+            <svg class="spark s1"><use href="#spark"/></svg>
+            <svg class="spark s2"><use href="#spark"/></svg>
+            <svg class="spark s3"><use href="#spark"/></svg>
+            <div class="model launchpad"><img src="assets/rocket.webp" width="480" height="480" loading="lazy" alt=""></div>
+          </div>
+          <ol class="phases">
+            <li>
+              <span class="beacon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
+              </span>
+              <div><span class="mono">01 / Now</span><h3>Full-stack development</h3><p>I’m learning to pair React interfaces with Python APIs, from form validation to database queries.</p></div>
+            </li>
+            <li>
+              <span class="beacon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20.7 13.4A9 9 0 0 1 8 20l-5 1 1.1-4.7A9 9 0 0 1 11 3.1M17 2l1.65 4.35L23 8l-4.35 1.65L17 14l-1.65-4.35L11 8l4.35-1.65Z"/></svg>
+              </span>
+              <div><span class="mono">02 / Next</span><h3>RAG &amp; LLM APIs</h3><p>I want to build a Q&amp;A tool that uses retrieval-augmented generation (RAG) to answer questions from a set of documents.</p></div>
+            </li>
+            <li>
+              <span class="beacon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 4h12v5a6 6 0 0 1-12 0ZM6 6H2v2q0 5 6 5m10-7h4v2q0 5-6 5m-4 2v5m-4 1h8"/></svg>
+              </span>
+              <div><span class="mono">03 / Goal</span><h3>AI engineering</h3><p>I’m looking for an entry-level Python or full-stack role where I can build production experience and grow into AI engineering.</p></div>
+            </li>
+          </ol>
+        </div>
       </div>
-      <ol class="phases">
-        <li><span class="mono">01 / Now</span><h3>Full-stack development</h3><p>I’m learning to pair React interfaces with Python APIs, from form validation to database queries.</p></li>
-        <li><span class="mono">02 / Next</span><h3>RAG &amp; LLM APIs</h3><p>I want to build a Q&amp;A tool that uses retrieval-augmented generation (RAG) to answer questions from a set of documents.</p></li>
-        <li><span class="mono">03 / Goal</span><h3>AI engineering</h3><p>I’m looking for an entry-level Python or full-stack role where I can build production experience and grow into AI engineering.</p></li>
-      </ol>
     </section>
 
     <section class="wrap block split" id="contact" aria-labelledby="contact-title">
       <div>
         <p class="status mono"><span></span>Available for work</p>
         <h2 id="contact-title">Let’s talk<span class="stop">.</span></h2>
+        <p class="contact-intro">I’m looking for Python and full-stack internships. Have a role in mind or a project you’d like to build together?</p>
         <div class="email">
           <a class="link" href="mailto:atharvahalam4@gmail.com">atharvahalam4@gmail.com</a>
           <button class="copy" aria-label="Copy email address" title="Copy email address" type="button">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5c0-1.4-.7-2-2-2H5a2 2 0 0 0-2 2v8c0 1.3.6 2 2 2"/></svg>
           </button>
         </div>
-        <span class="feedback" role="status"></span>
+        <span class="feedback" role="status" aria-atomic="true"></span>
         <div class="links">
           <a class="link" href="https://github.com/Atharvaa-dev" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#github"/></svg>GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
           <a class="link" href="https://www.linkedin.com/in/atharv-halam-618b17366/" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#linkedin"/></svg>LinkedIn <svg aria-hidden="true"><use href="#out"/></svg></a>
         </div>
       </div>
-      <form action="mailto:atharvahalam4@gmail.com" method="post" enctype="text/plain">
-        <label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
-        <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
-        <label>Message<textarea name="message" required rows="4" maxlength="1500"></textarea></label>
-        <div><button type="submit" class="button primary">Open email app <svg aria-hidden="true"><use href="#out"/></svg></button>
-        <small>Review and send from your email app.</small></div>
+      <form class="letter" action="https://api.web3forms.com/submit" method="post" aria-labelledby="letter-title">
+        <div class="compose">
+          <div class="letter-head">
+            <h3 id="letter-title">Send a message</h3>
+            <svg class="stamp" aria-hidden="true" viewBox="0 0 122 80">
+              <g transform="rotate(10 83 40)">
+                <rect x="55" y="8" width="56" height="64" fill="#ddd4ff" stroke="none" rx="2"/>
+                <rect x="55" y="8" width="56" height="64" stroke="var(--card)" stroke-width="4" stroke-dasharray=".1 6.9"/>
+                <rect x="61" y="14" width="44" height="52" rx="2" fill="#7657e8" stroke="none"/>
+                <use href="#plane" x="66" y="22" width="34" height="34" color="white"/>
+                <path d="M69 59h27" stroke="#dacfff"/>
+              </g>
+              <g stroke="var(--ink)" opacity=".55" stroke-width="1.6">
+                <path d="M4 30q11-6 23 0t23 0t22 0M4 38q11-6 23 0t23 0t22 0M4 46q11-6 23 0t23 0t22 0"/>
+              </g>
+            </svg>
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label for="contact-name">Your name</label>
+              <input id="contact-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="name-error" placeholder="Full name">
+              <small id="name-error" class="field-error"></small>
+            </div>
+            <div class="field">
+              <label for="contact-email">Your email</label>
+              <input id="contact-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" aria-describedby="email-error" placeholder="you@example.com">
+              <small id="email-error" class="field-error"></small>
+            </div>
+            <div class="field message-field">
+              <div class="message-label">
+                <label for="contact-message">Message</label>
+                <span class="count" aria-hidden="true">0 / 1500</span>
+              </div>
+              <textarea id="contact-message" name="message" rows="5" maxlength="1500" required aria-describedby="message-error" placeholder="Tell me about the opportunity or project…"></textarea>
+              <small id="message-error" class="field-error"></small>
+            </div>
+          </div>
+          <input type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="send-row">
+            <button type="submit" class="button primary send" disabled>
+              <span>Send message</span>
+              <svg aria-hidden="true"><use href="#plane"/></svg>
+            </button>
+            <p class="send-status" role="status" aria-atomic="true"></p>
+            <noscript>Enable JavaScript to send this form, or use the email link.</noscript>
+          </div>
+        </div>
+        <div class="sent" hidden>
+          <div class="sent-art" aria-hidden="true">
+            <svg class="sent-plane"><use href="#plane"/></svg>
+            <svg class="spark s1"><use href="#spark"/></svg>
+            <svg class="spark s2"><use href="#spark"/></svg>
+            <svg class="spark s3"><use href="#spark"/></svg>
+            <svg class="seal" viewBox="0 0 48 48"><path d="m13 25 7 7 15-16"/></svg>
+          </div>
+          <h3 tabindex="-1">Message sent!</h3>
+          <p>Thanks for getting in touch. I’ll reply by email.</p>
+          <button type="button" class="button another">Send another message</button>
+        </div>
       </form>
     </section>
   </main>
-  <footer class="wrap"><span>© 2026 Atharva Halam</span><a class="link" href="#home">Back to top <svg class="up" aria-hidden="true"><use href="#down"/></svg></a></footer>
+  <footer class="wrap">
+    <span class="credit">© <span class="year">2026</span> Atharva Halam</span>
+    <div class="footer-socials">
+      <a href="https://github.com/Atharvaa-dev" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><svg aria-hidden="true"><use href="#github"/></svg></a>
+      <a href="https://www.linkedin.com/in/atharv-halam-618b17366/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true"><use href="#linkedin"/></svg></a>
+      <a href="mailto:atharvahalam4@gmail.com" aria-label="Email Atharva" title="Email Atharva"><svg aria-hidden="true"><use href="#mail"/></svg></a>
+    </div>
+    <a class="link back-top" href="#home">Back to top <span><svg class="up" aria-hidden="true"><use href="#down"/></svg></span></a>
+  </footer>
 </body>
 </html>

@@ -18,6 +18,7 @@ toggle.addEventListener('click', () => {
 function setMenu(open) {
   menu.setAttribute('aria-expanded', String(open));
   nav.classList.toggle('open', open);
+  if (open) positionMarker();
 }
 menu.addEventListener('click', event => {
   const open = !nav.classList.contains('open');
@@ -40,42 +41,71 @@ window.matchMedia('(max-width: 740px)').addEventListener('change', () => setMenu
 
 const navLinks = document.querySelectorAll('nav a, .talk');
 let current;
+
+function positionMarker() {
+  const active = nav.querySelector('a[aria-current]');
+  if (!active || !nav.offsetWidth) {
+    nav.style.setProperty('--marker-visible', 0);
+    return;
+  }
+  const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = active;
+  nav.style.setProperty('--marker-x', offsetLeft + 'px');
+  nav.style.setProperty('--marker-y', offsetTop + 'px');
+  nav.style.setProperty('--marker-width', offsetWidth + 'px');
+  nav.style.setProperty('--marker-height', offsetHeight + 'px');
+  nav.style.setProperty('--marker-visible', 1);
+}
+
+// Re-measure after layout changes (including expanded timeline entries and
+// skill tips). A swipe only needs the scroll position and the cached stops.
+let sectionTops, pageHeight;
+function measureSections() {
+  sectionTops = sections.map(section => section.getBoundingClientRect().top + window.scrollY);
+  pageHeight = root.scrollHeight;
+  markSection();
+}
 function markSection() {
-  const atBottom = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
-  const active = atBottom ? sections.at(-1) : sections.filter(section =>
-    section.getBoundingClientRect().top <= Math.max(100, window.innerHeight * .3)
-  ).at(-1);
-  if (!active || active === current) return;
+  const y = window.scrollY;
+  const line = y + Math.max(106, window.innerHeight * .28);
+  let i = sections.length - 1;
+  if (y + window.innerHeight < pageHeight - 2) {
+    while (i > 0 && sectionTops[i] > line) i--;
+  }
+  const active = sections[i];
+  if (active === current) return;
   current = active;
   for (const link of navLinks) {
     if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
+  positionMarker();
 }
-window.addEventListener('scroll', markSection, { passive: true });
-window.addEventListener('resize', markSection);
-markSection();
+// Keep a lightweight translucent surface under the nav during a touch scroll.
+const touchLayout = matchMedia('(pointer: coarse), (max-width: 740px)');
+const toolbar = document.querySelector('.toolbar');
+let glassTimer;
+window.addEventListener('scroll', () => {
+  markSection();
+  if (!touchLayout.matches) return;
+  toolbar.classList.add('scrolling');
+  clearTimeout(glassTimer);
+  glassTimer = setTimeout(() => toolbar.classList.remove('scrolling'), 150);
+}, { passive: true });
+window.addEventListener('resize', measureSections);
+if ('ResizeObserver' in window) {
+  const layout = new ResizeObserver(measureSections);
+  for (const element of [document.body, ...sections]) layout.observe(element);
+  new ResizeObserver(positionMarker).observe(nav);
+}
+document.fonts.ready.then(positionMarker);
+measureSections();
 
-const email = document.querySelector('.email a');
-const feedback = document.querySelector('.feedback');
-document.querySelector('.copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(email.textContent);
-    feedback.textContent = 'Email copied';
-  } catch {
-    const selection = window.getSelection();
-    selection.selectAllChildren(email);
-    feedback.textContent = 'Email selected. Use Copy to save it.';
-  }
-});
-const form = document.querySelector('form');
-form.addEventListener('submit', event => {
-  event.preventDefault();
-  const data = new FormData(form);
-  const body = data.get('message').trim() + '\n\n' + data.get('name').trim() + '\n' + data.get('email');
-  window.location.href = email.href + '?subject=' + encodeURIComponent('Portfolio enquiry from ' + data.get('name').trim()) +
-    '&body=' + encodeURIComponent(body);
-});
+if ('IntersectionObserver' in window) {
+  const art = document.querySelector('.art');
+  new IntersectionObserver(([entry]) => {
+    art.classList.toggle('offscreen', !entry.isIntersecting);
+  }).observe(art);
+}
 
 // The same actions switch between still poses on devices without WebGL.
 for (const button of document.querySelectorAll('[data-action]')) {
@@ -84,9 +114,25 @@ for (const button of document.querySelectorAll('[data-action]')) {
   const poster = holder.querySelector('img');
   const hero = model === 'developer';
   let timer;
+  if (hero) {
+    const art = holder.parentElement;
+    const screenButton = art.querySelector('.screen-view');
+    screenButton.hidden = false;
+    screenButton.addEventListener('click', () => {
+      const open = art.classList.toggle('screen-open');
+      screenButton.setAttribute('aria-pressed', String(open));
+      screenButton.querySelector('span').textContent = open ? 'Back to desk' : 'View screen';
+      holder.dispatchEvent(new Event('screenchange'));
+      if (!holder.classList.contains('ready')) updatePoster();
+    });
+    button.addEventListener('click', () => {
+      if (art.classList.contains('screen-open')) screenButton.click();
+    });
+  }
 
   function updatePoster() {
-    const variant = holder.classList.contains('active') ? '-active' : '';
+    const screen = hero && holder.parentElement.classList.contains('screen-open');
+    const variant = screen ? '-screen' : holder.classList.contains('active') ? '-active' : '';
     poster.src = 'assets/' + model + variant + '.webp';
   }
   function setActive(active) {
@@ -111,13 +157,27 @@ for (const button of document.querySelectorAll('[data-action]')) {
     }
   });
   holder.addEventListener('poster', updatePoster);
-  poster.addEventListener('click', () => button.click());
+  poster.addEventListener('click', () => {
+    if (model === 'campus') holder.parentElement.querySelector('.campus-visit').click();
+    else button.click();
+  });
   button.classList.add('enabled');
 }
 
 // The page and all links work before Three.js is downloaded, including on file://.
 if (location.protocol !== 'file:' && 'IntersectionObserver' in window && 'WebGL2RenderingContext' in window) {
-  import('./interaction.js').then(({ start }) => start()).catch(() => {
-    // Keep the still renders when a browser blocks WebGL or module loading.
-  });
+  // A link straight to About, Skills, Roadmap or Contact should not pay
+  // the cost of a WebGL context until a scene approaches the viewport.
+  const scenes = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    scenes.disconnect();
+    import('./interaction.js').then(({ start }) => start()).catch(() => {
+      // Keep the still renders when a browser blocks WebGL or module loading.
+    });
+  }, { rootMargin: '120px 0px' });
+  function watchScenes() {
+    for (const scene of document.querySelectorAll('[data-model]')) scenes.observe(scene);
+  }
+  if (location.hash) window.addEventListener('pageshow', watchScenes, { once: true });
+  else watchScenes();
 }
