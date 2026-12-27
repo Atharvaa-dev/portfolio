@@ -88,7 +88,7 @@ export function start() {
   function onScroll() {
     if (motion.matches) return;
     if (compact.matches || economy) {
-      // Leave each last frame in place during a swipe, including a running sketch.
+      // Leave the last rendered frame in place during a swipe.
       // New scenes keep their posters until scrolling ends.
       scrolling = true;
       clearTimeout(settle);
@@ -207,7 +207,7 @@ function setup(holder, renderer) {
       if (reduced || Math.abs(diff) < .001) pose[key] = target[key];
       else {
         if (key === 'screen') pose[key] += clamp(diff, dt/720);
-        else if (key === 'action') pose[key] += clamp(diff, dt/(name === 'campus' ? 1100 : 590));
+        else if (key === 'action') pose[key] += clamp(diff, dt/1100);
         else pose[key] += diff * (key === 'point' ? 1 - Math.exp(-dt/118) : blend);
       }
     }
@@ -218,7 +218,7 @@ function setup(holder, renderer) {
     } else project.step(dt/1000);
 
     const { progress, yaw, pitch } = pose;
-    const offset = hero ? -.39 : name === 'editor' ? -.27 : .28;
+    const offset = hero ? -.39 : .28;
     const angle = yaw + progress * offset;
     lastDraw = now;
     const width = pendingWidth, height = Math.round(width * aspect);
@@ -322,12 +322,10 @@ function setup(holder, renderer) {
   compact.addEventListener('change', () => activate(visible));
   const controller = { activate, scroll, requestFrame };
 
-  const labels = { developer: 'developer', campus: 'campus', editor: 'code editor' };
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'slider');
-  canvas.setAttribute('aria-label', 'Rotate the 3D ' + labels[name]);
-  if (!hero) canvas.setAttribute('aria-description', name === 'campus'
-    ? 'Tap or press Enter to preview the student dashboard.' : 'Tap or press Enter to run or stop the sketch.');
+  canvas.setAttribute('aria-label', 'Rotate the 3D ' + name);
+  if (!hero) canvas.setAttribute('aria-description', 'Tap or press Enter to preview the student dashboard.');
   canvas.setAttribute('aria-valuemin', '-90');
   canvas.setAttribute('aria-valuemax', '90');
   canvas.setAttribute('aria-valuenow', '0');

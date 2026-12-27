@@ -1,6 +1,5 @@
 import * as T from './assets/vendor/three.js';
 import { batch, box, cylinder, oval, shadow, lightMeshes } from './parts.js';
-import { editor } from './editor.js';
 import { developer } from './developer.js';
 
 const cream = 0xf8f0e1, sand = 0xcbbb9f, shell = 0xf7ebd7, ink = 0x2a3040;
@@ -210,7 +209,6 @@ export function rocket(scene, riding = false) {
 const views = {
   rocket: { make: rocket, height: 6.88, pitch: .21, yaw: .285, target: [0, 0, 0] },
   campus: { make: campus, height: 6.76, pitch: .32, yaw: .423, target: [0, 2.05, .36] },
-  editor: { make: editor, height: 6.15, pitch: .26, yaw: -.41, target: [0, 2.14, 0] },
   developer: { make: developer, height: 7.42, pitch: .182, yaw: .686, target: [0, 3.01, .193] },
 };
 
@@ -235,7 +233,7 @@ export function makeModel(renderer, name) {
   const key = new T.DirectionalLight(0xfff9ed, 2.08);
   key.position.set(-5, 9, 5);
   key.castShadow = true;
-  const resolution = lightMeshes || name === 'campus' || name === 'editor' ? 512 : 1024;
+  const resolution = lightMeshes || name === 'campus' ? 512 : 1024;
   key.shadow.mapSize.set(resolution, resolution);
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
   key.shadow.normalBias = .017;

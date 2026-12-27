@@ -17,40 +17,6 @@
       screenshot: 'Smart Campus sign-in page with the campus illustration and student login form'
     },
     {
-      published: true,
-      slug: 'portfolio',
-      title: 'Interactive Portfolio',
-      category: 'Frontend · 3D',
-      model: 'editor',
-      summary: 'A 3D developer guides visitors through my work, from the first wave to the rocket ride.',
-      stack: ['Three.js', 'GSAP', 'JavaScript', 'CSS3', 'HTML5'],
-      challenge: 'Running several 3D scenes at once can slow down scrolling on phones.',
-      solution: 'I used one renderer to draw only visible scenes and paused it during swipes.',
-      repo: 'https://github.com/Atharvaa-dev/portfolio',
-      screenshot: 'Portfolio homepage with Atharva’s introduction and interactive 3D developer',
-      caseStudy: {
-        intro: 'I wanted visitors to find my projects in one click, even on a phone that can’t run WebGL. That shaped how I built the page and its 3D scenes.',
-        sections: [
-          {
-            title: 'Architecture',
-            text: 'HTML and CSS handle the layout. JavaScript builds the cards from a project list and loads Three.js separately. Each scene starts with a still render, so visitors can read the work and follow links while the 3D code loads.'
-          },
-          {
-            title: 'One renderer for every scene',
-            text: 'I built the character, campus and editor from simple shapes. I batch static parts to reduce draw calls. One WebGL renderer draws the visible scenes and copies each frame to its own canvas. A scene can keep its last frame without drawing it again.'
-          },
-          {
-            title: 'Keeping scrolling smooth',
-            text: 'An IntersectionObserver pauses scenes outside the viewport. On phones I also pause drawing during a swipe. I rendered 16 rocket poses ahead of time. ScrollTrigger tracks the trip and CSS transforms move the rider, so the roadmap doesn’t need a second 3D renderer.'
-          },
-          {
-            title: 'Design and accessibility',
-            text: 'Warm orange draws attention to the main actions. Mint and lilac separate the two projects. Visitors can drag a scene, rotate it with the arrow keys or switch to screenshots. Reduced motion keeps the rocket still and turns off scroll-driven rotation.'
-          }
-        ]
-      }
-    },
-    {
       published: false,
       slug: 'rajasthan-handicrafts',
       title: 'Rajasthan Handicrafts E-commerce',
@@ -85,8 +51,7 @@
   ];
 
   const actions = {
-    campus: [['night', 'Night view'], ['day', 'Day view']],
-    editor: [['play', 'Run sketch'], ['stop', 'Stop sketch']]
+    campus: [['night', 'Night view'], ['day', 'Day view']]
   };
   const grid = document.querySelector('.projects');
   const template = document.querySelector('#project-card');
@@ -255,7 +220,9 @@
     controls.children[1].addEventListener('click', () => showShots(true));
   }
 
-  for (const project of projects.filter(entry => entry.published === true)) {
+  const published = projects.filter(entry => entry.published === true);
+  if (published.length > 1) document.querySelector('#work-title span').textContent = 'Selected projects';
+  for (const project of published) {
     const card = template.content.firstElementChild.cloneNode(true);
     const find = selector => card.querySelector(selector);
     card.id = (project.model === 'campus' ? 'campus' : project.slug) + '-details';

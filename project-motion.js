@@ -5,10 +5,9 @@ if (gsap && ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 // timeline advances only on visible frames, including after a touch scroll.
 export function projectMotion(holder, pose, motion) {
   const campus = holder.dataset.model === 'campus';
-  const intro = { gate: 0, lines: 1 };
+  const intro = { gate: 0 };
   const sequence = gsap?.timeline({ paused: true });
   if (campus) sequence?.to(intro, { gate: 1, duration: 1.44, ease: 'power2.inOut' });
-  else sequence?.to(intro, { lines: 7, duration: 2.68, ease: 'steps(6)' });
   const ease = gsap?.parseEase('power2.inOut') || (t => t*t*(3-2*t));
   let elapsed = 0, approach = 0, open, trigger;
   pose.time = pose.visit = 0;
@@ -63,7 +62,6 @@ export function projectMotion(holder, pose, motion) {
         pose.time = 0;
       }
       pose.gate = !sequence || reduced ? 1 : intro.gate;
-      pose.lines = !sequence || reduced ? 7 : intro.lines;
       if (open) {
         approach = reduced ? 1 : Math.min(1, approach + dt/.79);
         pose.visit = ease(approach);

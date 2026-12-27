@@ -439,7 +439,20 @@ h2 svg { width: .79em; height: .79em; color: var(--accent); transition: transfor
   --controls: clamp(3.45rem, 11cqw, 4rem);
   --edge: clamp(.5rem, 2.8cqw, 1rem);
 }
-.project-card:has([data-model="editor"]) .project { background: var(--editor) }
+/* Give a single project the full row and size its controls to the preview. */
+.project-card:only-child { grid-column: 1 / -1; width: min(100%, 40rem); justify-self: center }
+@media (min-width: 960px) {
+  .project-card:only-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    padding: clamp(1rem, 2vw, 1.75rem);
+    gap: clamp(1.5rem, 3vw, 3rem);
+  }
+  .project-card:only-child > * { container-type: inline-size }
+  .project-card:only-child .project-body { padding: .5rem 0 }
+}
 .project .model { padding-bottom: var(--controls); transition: background-color .5s }
 .project .model canvas { height: calc(100% - var(--controls)) }
 .project .model img { position: relative }
@@ -573,7 +586,6 @@ h2 svg { width: .79em; height: .79em; color: var(--accent); transition: transfor
 }
 .project-type { display: flex; align-items: center; gap: .65em; color: var(--body); font-size: .77rem }
 .project-type::before { content: ""; background: var(--accent); width: 1.42em; height: 3px; border-radius: 1rem }
-.project-card:has([data-model="editor"]) .project-type::before { background: var(--secondary) }
 .project-body h3, #dialog-title { font-size: clamp(1.42rem, 5.9cqw, 2rem); margin: .42rem 0 .55rem; line-height: 1.1; text-wrap: balance }
 .summary, .project-notes dd, .case-sections p { color: var(--body); line-height: 1.52 }
 .tags { display: flex; flex-wrap: wrap; gap: .42rem; list-style: none; padding: 0; margin-top: .94rem }

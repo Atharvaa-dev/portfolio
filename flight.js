@@ -7,7 +7,7 @@
   const art = find('.art');
   const roadmap = createRoadmap(request, reduced);
   const cards = [...document.querySelectorAll('.project .model')];
-  const poseFor = card => card.dataset.model === 'editor' ? 7 : 6;
+  const nightPose = 6;
   const skills = [...document.querySelectorAll('.skill-card')];
   const pilot = document.createElement('button');
   pilot.type = 'button';
@@ -75,8 +75,7 @@
       const r = rect(el.parentElement);
       const model = el.dataset.model;
       const size = Math.min(113, r.width*.215);
-      return spot(model, model === 'editor' ? r.left + size*.57 : r.right - size*.58,
-        r.top + size*.63, size);
+      return spot(model, r.right - size*.58, r.top + size*.63, size);
     });
     layout = {phone, compactSkills, nav, home, dock, end, projects, about, table, stack, contact,
       base: parseFloat(getComputedStyle(pilot).width),
@@ -136,7 +135,7 @@
       const landing = layout.cards[i];
       if (!cards[i].hidden && visible(landing) && dest.key === 'dock') {
         const lit = cards[i].classList.contains('active');
-        dest = {...place(landing), pose: lit ? poseFor(cards[i]) : 0};
+        dest = {...place(landing), pose: lit ? nightPose : 0};
       }
     }
     if (visible(about)) dest = place(about);
@@ -201,7 +200,7 @@
     const angle = (target.pitch || 0) + bank*(to === 'roadmap' ? 3 : 11) + arc*12 + hop*9;
     pilot.classList.toggle('thrust', !!target.thrust && t > .6);
     const wobble = hop*size*(docked ? .08 : .137);
-    const faceRight = to === 'roadmap' || to === 'editor' || to === 'skills' && !layout.phone;
+    const faceRight = to === 'roadmap' || to === 'skills' && !layout.phone;
     const greeting = now - waveStart;
     const waving = greeting >= 0 && greeting < 1450;
     let pose = t < .35 ? 0 : target.pose;
@@ -258,7 +257,7 @@
       if (reduced.matches) return;
       const active = card.classList.contains('active');
       boost = performance.now();
-      celebration = { index, pose: active ? poseFor(card) : 5, until: boost + 1870 };
+      celebration = { index, pose: active ? nightPose : 5, until: boost + 1870 };
       setTimeout(request, 1900);
       request();
     });
