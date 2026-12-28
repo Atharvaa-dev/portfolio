@@ -331,6 +331,9 @@ strong { font-weight: 700; color: var(--ink) }
 .model img, .model canvas { display: block; width: 100%; height: auto }
 .model canvas { position: absolute; inset: 0; height: 100% }
 .model:not(.ready) canvas { visibility: hidden }
+.model.gesturing .poses { visibility: visible; pointer-events: none }
+.model.gesturing picture { opacity: 0 }
+.model.gesturing img { touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-drag: none }
 .ready img { visibility: hidden }
 @media (prefers-reduced-motion: no-preference) {
   /* Cross-fade the poster only after the first complete 3D frame arrives. */

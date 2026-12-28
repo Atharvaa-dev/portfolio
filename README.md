@@ -27,11 +27,13 @@ Run `python -m http.server 8000 --bind 127.0.0.1` from the repository root and o
 
 ## Live 3D and older devices
 
-The **Live 3D** switch beside the character controls both models. The browser remembers a manual choice. The initial setting is off when the browser reports 4 GB of memory or less, four logical cores or fewer, data saving, a 2G connection, reduced motion or no support for container units. Browsers missing the required graphics or observer APIs use still renders without a switch.
+The **Live 3D** switch beside the character controls both models. The browser remembers a manual choice. The initial setting is off when the browser reports 4 GB of memory or less, four logical cores or fewer, data saving, a 2G connection, reduced motion or no support for container units. Browsers missing the required graphics or observer APIs use lightweight mode without a switch.
 
-When starting in lightweight mode, the page skips Three.js, GSAP and ScrollTrigger. Tap the character to wave, choose **View screen**, or try the campus night view and dashboard. The rider keeps moving at up to about 30 updates per second while the page scrolls normally. Reduced motion keeps the rider stationary and disables automatic movement.
+When starting in lightweight mode, the page skips Three.js, GSAP and ScrollTrigger. Tap the developer to wave, drag sideways to turn his head, or change the theme for a wink. He types and blinks between interactions. Hover over or focus **View Projects** to see him point. The campus night view and dashboard still work, and the rider moves at up to about 30 updates per second as you scroll.
 
-If repeated live draws take over 110 ms, the page switches back to stills for the current tab. A single slow frame during initialization does not trigger the change. Turning the switch back on restores rotation. To test the automatic default again, clear the `effects` key in both local storage and session storage.
+`gestures.js` paints the desk once and updates only the head and arms from 28 poses in `assets/gestures.webp` (139 KiB). It pauses during scrolling and removes the canvas when the desk leaves view, the tab is hidden or **View screen** opens. Data Saver and 2G connections wait for the first wave before requesting the poses. Reduced motion skips the download and keeps the still images and buttons.
+
+If repeated live draws take over 110 ms, the page switches to lightweight mode for the current tab. A single slow frame during initialization does not trigger the change. Turning the switch back on restores rotation. To test the automatic default again, clear the `effects` key in both local storage and session storage.
 
 ## Contact delivery
 
@@ -84,7 +86,7 @@ Scroll down to launch the rider. Tap him to wave, try the campus night view, the
 ## Mobile and motion checks
 
 - Start with an empty cache and swipe immediately to Contact. The rider should follow the page without starting a 3D scene at every stop. Return to the top and try **View screen** while the model loads. The camera should keep the requested view when the live scene replaces the still.
-- With **Live 3D** off, reload and check that no worker, Three.js or animation libraries load. Test the wave, screen, campus controls and three roadmap stops. Switch live rendering on and off twice and check that the page keeps its position.
+- With **Live 3D** off, reload and check that no worker, Three.js or animation libraries load. Test the wave, horizontal head turn, theme wink, screen, campus controls and three roadmap stops. Swipe vertically from the character and confirm the page scrolls without a wave. Switch live rendering on and off twice and check that the page keeps its position.
 - Block `scene-worker.js` and reload. The scenes should still respond to rotation using the browser's in-page renderer. Disable WebGL as well to check the still-image controls.
 - Open [Contact](http://127.0.0.1:8000/#contact) in a fresh tab. Confirm the form is ready without loading the 3D scenes. Choose **Back to top** and check that the character responds to a tap.
 - Swipe up and down from the middle of each model. The page should move without activating the model. Drag horizontally to rotate it. Turn the phone sideways and confirm the scene stays visible and both sets of controls fit.
@@ -109,7 +111,20 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 Run `npx esbuild three-entry.js --bundle --minify --format=esm --legal-comments=inline --outfile=three.js` and replace `assets/vendor/three.js` with the output. Keep the Three.js license alongside it.
 
-## Updating the rider artwork
+## Updating character artwork
+
+To rebuild the lightweight gestures after editing the developer model, run this in the local preview console and replace `assets/gestures.webp` with the download.
+
+```js
+const { createRenderer } = await import('./models.js');
+const { renderGestures } = await import('./gesture-poses.js');
+const renderer = createRenderer();
+const link = document.createElement('a');
+link.href = renderGestures(renderer).toDataURL('image/webp', 0.755);
+link.download = 'gestures.webp';
+link.click();
+renderer.dispose();
+```
 
 After editing the models, open the local preview and run this in the browser console to download a fresh `rider.webp`. Replace the copy in `assets/` with the download.
 

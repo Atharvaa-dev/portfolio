@@ -144,7 +144,7 @@ for (const button of document.querySelectorAll('[data-action]')) {
   function setActive(active) {
     holder.classList.toggle('active', active);
     holder.dispatchEvent(new Event('scenechange'));
-    if (!holder.classList.contains('ready')) updatePoster();
+    if (!holder.matches('.ready, .gesturing')) updatePoster();
   }
   function endWaveAfterDelay() {
     clearTimeout(timer);
@@ -178,7 +178,7 @@ if (canAnimate) {
   const isLive = () => root.dataset.effects === 'live';
   function updateSwitch() {
     effects.setAttribute('aria-checked', String(isLive()));
-    effects.title = isLive() ? 'Turn off live rotation and idle animations for smoother scrolling' :
+    effects.title = isLive() ? 'Switch to lightweight gestures for smoother scrolling' :
       'Enable live animation and drag to rotate the models';
   }
   function changeMode(enabled, automatic = false) {
